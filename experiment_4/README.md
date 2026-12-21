@@ -118,9 +118,26 @@ GPU只在服务器运行。失败时脚本停止，不同时启动另一份；�
 同窗覆盖率只能说明输入证据是否一起交给specialist。最终输出是否同时保留两个属性、
 以及是否正确归到同一个对象，是另外两个问题。不能用95%覆盖率代替属性聚合正确率。
 direct读取全文，局部同窗覆盖记为N/A；其最终属性保留仍可以与两种工作流比较。
-本次不加入关键词凑分、AI自动判分或额外审核agent。
+生成工作流不加入关键词凑分、自动判分或额外审核agent。
 
 更完整的比较口径见 [PROTOCOL.md](PROTOCOL.md)。
+
+已运行批次 `20261203_012026_914` 的核验与定性观察见
+[结果分析](../EXPERIMENT_4_ATTRIBUTE_CHALLENGES_ANALYSIS_ZH.md)。
+复算该批统计可用 `python -m experiment_4.analyze --run-dir <下载目录> --output-dir <统计目录>`，
+不会重新加载模型或推理。
+
+用户随后要求量化最终属性正确率，因此另做AI辅助逐例核对，程序仅汇总标注。
+规则见[ACCURACY_RUBRIC.md](ACCURACY_RUBRIC.md)，结果见
+[accuracy_report.md](results/20261203_012026_914/accuracy_report.md)。
+它不是人工盲评或整份会议摘要的总体事实准确率。
+
+```powershell
+python -B -m experiment_4.score_accuracy `
+  --run-dir D:/Download/20261203_012026_914 `
+  --review-dir experiment_4/results/20261203_012026_914/accuracy_review `
+  --output-dir experiment_4/results/20261203_012026_914
+```
 
 ## 验证
 

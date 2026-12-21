@@ -1,0 +1,24 @@
+\chapter{Introduction}
+\label{chap:introduction}
+
+Meetings support collaboration by bringing participants together to discuss issues, make decisions, and coordinate future work. A meeting summary provides participants and other readers with a concise account of the discussion and its outcomes. Producing such a summary from a long transcript requires the identification of relevant contributions across multiple speakers and topics \cite{zhong2021qmsum}. Because dialogue is interactive, information needed to understand one statement may be distributed across other parts of the conversation \cite{zhang2021longdialogue}.
+
+Large language model (LLM) workflows can address lengthy inputs through multiple processing stages. These stages must exchange the context required for their respective tasks. Natural-language messages offer a readable way to communicate, while latent communication investigates the transfer of internal model representations, including key--value (KV) caches. Reusing these states offers a way to investigate whether repeated processing of evidence can be reduced. CacheBack, for example, selects KV states according to a receiving agent's information needs, motivating the study of task-oriented cache selection \cite{rossi2026cacheback}. However, the practical outcome of latent communication depends on factors such as model compatibility, context processing, and the cost of transferring and using the selected states. A recent survey highlights the need to examine such factors under concrete evaluation and deployment conditions \cite{liu2026beyondtokens}. The present thesis investigates this question in meeting summarization.
+
+The objective of this thesis is to design and evaluate a semantic-assisted latent communication workflow for long-form meeting summarization. The workflow first processes a meeting transcript and selects speaker blocks using attention-based signals together with semantic information. It then organizes the selected evidence into chronological windows and supplies corresponding KV context to specialist stages. Because related utterances may occur in different windows, a semantic supplementation mechanism retrieves relevant evidence from the globally selected blocks and adds it to local windows. The specialists generate textual reports, which a final synthesis stage combines with the globally selected KV context to produce the meeting summary. The workflow therefore uses both latent context reuse and natural-language reports.
+
+\section{Research Questions}
+\label{sec:intro-rq}
+
+The investigation is guided by three research questions:
+\begin{enumerate}
+    \item How do KV-cache-based and text-based evidence handoffs differ in summary quality and resource consumption?
+    \item How does semantic supplementation affect the organization of related evidence and the retention of information in meeting summaries?
+    \item What are the trade-offs between summary quality and efficiency when comparing the proposed workflow with a single model that processes the full transcript directly?
+\end{enumerate}
+
+\section{Evaluation and Contributions}
+
+The evaluation combines meeting-summary datasets with controlled challenges and compares multiple communication and processing configurations. In an earlier paired comparison of KV-based and text-based evidence handoffs, the KV workflow reduced mean logical decoder token events by 53.1\% and mean pipeline time by 10.25\% across the 276 completed pairs. On 99 commonly completed AMI examples, the semantic-assisted workflow achieved approximately 3.3\% higher ROUGE-L F1 and 0.6\% higher BERTScore F1 than the full-transcript single-model baseline. In a separate 20-case controlled challenge, semantic supplementation brought the target evidence into a common local window in 95\% of cases, compared with 10\% for an equal-budget random supplement. These outcomes respectively describe logical token accounting, reference-summary similarity, and evidence co-location; they are distinct measures of workflow behaviour.
+
+The contributions of this thesis are a semantic-assisted workflow that reuses selected KV context for long-form meeting summarization, a comparative evaluation of communication and processing approaches, and controlled challenges for examining evidence organization and attribute aggregation. The evaluation uses ROUGE and BERTScore to compare generated summaries with dataset reference summaries. Targeted results on constructed attribute challenges are additionally examined through an exploratory AI-assisted assessment. The experiments and their interpretation are presented in the subsequent chapters.

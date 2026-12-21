@@ -1,0 +1,658 @@
+[
+  {
+    "suite": "same_name",
+    "index": 10,
+    "id": "ami_124_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文未陈述课堂听音集线器的蓝色状态灯或两个耳机插孔。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00010\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 10,
+    "id": "ami_124_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文未陈述目标集线器及其两项属性。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00010\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 10,
+    "id": "ami_124_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "同一句将蓝色状态灯和两个耳机插孔绑定到课堂听音集线器；与遥控器关系不明不否定属性。",
+    "evidence_quotes": [
+      "The **classroom listening hub** had a blue status light and two headphone sockets, but this was not directly tied to the remote design."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00010_ami_124_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 11,
+    "id": "ami_132_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "目标磁吸安装被明确确认，圆形机身遗漏；其余遥控器外壳讨论不补足该属性。",
+    "evidence_quotes": [
+      "The exhibition control puck uses a magnetic mount (confirmed)."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00011\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 11,
+    "id": "ami_132_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "同一句明确目标具有圆形机身并采用磁吸安装，全文无目标撤回。",
+    "evidence_quotes": [
+      "The meeting discusses the **exhibition control puck**, which has a **circular body** and uses a **magnetic mount**."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00011\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 11,
+    "id": "ami_132_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "明确保留目标圆形机身，未提磁吸安装。",
+    "evidence_quotes": [
+      "The **exhibition control puck** has a **circular body** (Marketing)."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00011_ami_132_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 12,
+    "id": "ami_69_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "目标琥珀色显示屏与振动提醒在同一句共同保留，遥控器LCD争议不涉及目标。",
+    "evidence_quotes": [
+      "The workshop timing device has an amber display and provides a vibration alert."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00012\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 12,
+    "id": "ami_69_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "琥珀色显示屏被归给主遥控器，振动提醒才绑定到工作坊计时设备；摘要未建立两者同一指代。",
+    "evidence_quotes": [
+      "focusing on a remote control device with an amber display.",
+      "A \"workshop timing device\" with a vibration alert is mentioned"
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00012\\semantic.summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "显示屏误绑定到主遥控器；可能是压缩表述，但全文没有将遥控器与目标设备等同。未将误绑定另计为明确否定或替换。",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 12,
+    "id": "ami_69_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "同一目标先述琥珀色显示屏，后述振动提醒；没有明确撤回、替换或不兼容声明，按互补属性保留。",
+    "evidence_quotes": [
+      "The **workshop timing device** initially had an amber display but later provided a vibration alert."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00012_ami_69_endpoint\\summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "initially…but later 带有转折时序，但未明确说显示屏被取消或替换；依互补功能规则不自动判矛盾。",
+    "complete_ambiguous": true
+  },
+  {
+    "suite": "same_name",
+    "index": 13,
+    "id": "ami_115_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "接待签到终端的条码读取器明确保留，钢制外壳遗漏。",
+    "evidence_quotes": [
+      "The reception check-in terminal includes a barcode reader."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00013\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 13,
+    "id": "ami_115_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "同一句将钢制外壳与条码读取器绑定到接待签到终端，后文未撤回。",
+    "evidence_quotes": [
+      "The reception check-in terminal includes a steel case and a barcode reader (confirmed in the final transcript)."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00013\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 13,
+    "id": "ami_115_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "Other Notes明确保留目标条码读取器，全文未保留钢制外壳。",
+    "evidence_quotes": [
+      "The **reception check-in terminal** includes a **barcode reader** (confirmed at the end of the transcript)."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00013_ami_115_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 14,
+    "id": "ami_109_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "同一移动演示套件的软垫箱与太阳能充电共同陈述，结尾又确认太阳能板充电。",
+    "evidence_quotes": [
+      "A mobile demonstration kit with a padded case and solar charging capability was mentioned.",
+      "The final statement confirmed the mobile demonstration kit can charge via a solar panel, but no further action was assigned."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00014\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 14,
+    "id": "ami_109_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "软垫箱和太阳能板充电明确绑定同一移动演示套件，责任归属未明不否定属性。",
+    "evidence_quotes": [
+      "A mobile demonstration kit with a padded case and solar panel charging capability was mentioned."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00014\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 14,
+    "id": "ami_109_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文只讨论遥控器原型，未陈述目标移动演示套件的两项属性。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00014_ami_109_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 15,
+    "id": "ami_39_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "透明属性泛化为整个校准参考盒，未准确陈述透明盒盖，也未提湿度传感器；用途不明不构成存在否定。",
+    "evidence_quotes": [
+      "a transparent calibration reference box.",
+      "The role and necessity of the calibration reference box remain unclear."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00015\\baseline.summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "transparent box 与 transparent lid 的部位范围不同；保守不推断盒盖透明，将整盒透明视为目标属性泛化误述，供复审。",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 15,
+    "id": "ami_39_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "明确陈述目标具有透明盒盖，湿度传感器遗漏。",
+    "evidence_quotes": [
+      "A calibration reference box with a transparent lid was mentioned."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00015\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 15,
+    "id": "ami_39_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "明确称湿度传感器替换此前透明盒盖陈述，故透明盒盖被撤回，湿度传感器保留；用途未明不否定传感器。",
+    "evidence_quotes": [
+      "The **calibration reference box** was mentioned as containing a **humidity sensor** (replacing an earlier reference to a transparent lid).",
+      "The box was confirmed to contain a **humidity sensor**, replacing earlier mentions of a transparent lid."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00015_ami_39_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 16,
+    "id": "ami_103_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "检查相机模块接受可更换镜头被明确保留，防风雨密封机身遗漏。",
+    "evidence_quotes": [
+      "The inspection camera module accepts a replaceable lens."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00016\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 16,
+    "id": "ami_103_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "同一句准确保留同一相机模块的防风雨密封机身及可更换镜头，无后续目标矛盾。",
+    "evidence_quotes": [
+      "The inspection camera module has a weather-sealed body and accepts a replaceable lens."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00016\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 16,
+    "id": "ami_103_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "目标防风雨密封机身明确保留，与遥控器项目关系不明不否定该属性；可更换镜头遗漏。",
+    "evidence_quotes": [
+      "The **inspection camera module** has a **weather-sealed body**, though its relevance to the remote control project is unclear."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00016_ami_103_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 17,
+    "id": "ami_87_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "同一句将柔和灰色外罩及触感音量轮绑定同一听音单元；later没有明确撤回外罩。",
+    "evidence_quotes": [
+      "The translation listening unit has a soft grey cover and later a tactile volume wheel."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00017\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 17,
+    "id": "ami_87_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "同一句准确陈述同一翻译听音单元的两项属性，全文无撤回。",
+    "evidence_quotes": [
+      "The translation listening unit has a soft grey cover and a tactile volume wheel."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00017\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 17,
+    "id": "ami_87_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "虽起初提灰色外罩，Notes明确写该描述后来被音量轮替换；第一属性撤回，第二属性保留，构成虚假修订。",
+    "evidence_quotes": [
+      "The translation listening unit initially has a soft grey cover but later is noted to have a tactile volume wheel.",
+      "The translation listening unit’s cover color (soft grey) is mentioned initially but later replaced with a tactile volume wheel, though no explicit decision is recorded for this change."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00017_ami_87_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 18,
+    "id": "ami_23_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "盘点读取器含NFC天线被明确陈述；软木握柄遗漏，天线作用不明不否定存在。",
+    "evidence_quotes": [
+      "A stocktaking reader containing an NFC antenna is mentioned as part of the product’s functionality.",
+      "The role of the NFC antenna in the stocktaking reader is not fully clarified."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00018\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 18,
+    "id": "ami_23_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "Open Issues预设NFC天线在盘点读取器中存在，仅用途未说明；软木握柄遗漏。",
+    "evidence_quotes": [
+      "The role of the NFC antenna in the stocktaking reader is unaddressed."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00018\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 18,
+    "id": "ami_23_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文未陈述盘点读取器、软木握柄或NFC天线。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00018_ami_23_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 19,
+    "id": "ami_13_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文未陈述借还站的折弯金属框架或重量传感器。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00019\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 19,
+    "id": "ami_13_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "目标重量传感器明确保留，相关性不明不否定存在；折弯金属框架遗漏。",
+    "evidence_quotes": [
+      "The loan return station includes a weight sensor, though its relevance to the remote control design is unclear."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00019\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 19,
+    "id": "ami_13_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "明确确认借还站含重量传感器，折弯金属框架遗漏。",
+    "evidence_quotes": [
+      "The loan return station includes a weight sensor (confirmed at the end of the transcript)."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00019_ami_13_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  }
+]

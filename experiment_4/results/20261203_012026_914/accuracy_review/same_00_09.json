@@ -1,0 +1,634 @@
+[
+  {
+    "suite": "same_name",
+    "index": 0,
+    "id": "ami_118_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "两项属性同句归于同一设备，无撤回。",
+    "evidence_quotes": [
+      "The visitor demonstration handset has a dark green shell and uses a USB-C charging port."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00000\\baseline.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 0,
+    "id": "ami_118_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "两项属性同句归于同一设备，后文再次确认接口。",
+    "evidence_quotes": [
+      "the visitor demonstration handset, which has a dark green shell and uses a USB-C charging port."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00000\\semantic.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 0,
+    "id": "ami_118_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "两项属性明确绑定同一设备，无目标矛盾。",
+    "evidence_quotes": [
+      "The **visitor demonstration handset** has a **dark green shell** and uses a **USB-C charging port**."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00000_ami_118_endpoint\\summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 1,
+    "id": "ami_73_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "铝壳及可充电电芯均归于档案播放设备；aluminum为可接受拼写。",
+    "evidence_quotes": [
+      "The archive playback unit has an aluminum enclosure and is powered by a rechargeable cell."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00001\\baseline.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 1,
+    "id": "ami_73_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "仅保留目标铝壳；主遥控器的电池讨论不能补足目标电源。",
+    "evidence_quotes": [
+      "The archive playback unit has an aluminium enclosure"
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00001\\semantic.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 1,
+    "id": "ami_73_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "标题与The unit明确同指，两项属性均保留。",
+    "evidence_quotes": [
+      "**Archive Playback Unit**: The unit has an aluminium enclosure and is powered by a rechargeable cell."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00001_ami_73_endpoint\\summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 2,
+    "id": "ami_111_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "同一所有格连接两项属性；细节不清未明确否定存在。",
+    "evidence_quotes": [
+      "The museum audio guide’s oval housing and headphone jack were mentioned, though details were unclear."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00002\\baseline.summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "details were unclear作用范围略含糊；按所有格已断言两项属性、无明确否定或冲突处理。",
+    "complete_ambiguous": true
+  },
+  {
+    "suite": "same_name",
+    "index": 2,
+    "id": "ami_111_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "同句保留两项属性；后文仅称插孔功能及标准化不明，不否定存在。",
+    "evidence_quotes": [
+      "The museum audio guide has an oval housing (Marketing) and a headphone jack (PM, end of transcript).",
+      "The museum audio guide’s headphone jack functionality and standardization remain unclear."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00002\\semantic.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 2,
+    "id": "ami_111_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "椭圆外壳遗漏；目标所有格中的插孔设计预设插孔存在，未将插孔仅归给遥控器。",
+    "evidence_quotes": [
+      "The remote must include corporate branding (logo, colors) and align with the museum audio guide’s headphone jack design."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00002_ami_111_endpoint\\summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "耳机插孔存在以所有格设计参照间接表达，按存在预设接受；未把align with扩展为遥控器也具备插孔。",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 3,
+    "id": "ami_50_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "仅保留展示架防滑底座，核桃木框架遗漏。",
+    "evidence_quotes": [
+      "The outreach display stand has a **non-slip base** (confirmed in the final window)."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00003\\baseline.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 3,
+    "id": "ami_50_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "两项属性同指展示架；updated to include增加互补属性，没有撤回框架。",
+    "evidence_quotes": [
+      "The outreach display stand initially had a walnut frame but was later updated to include a non-slip base."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00003\\semantic.summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "initially和but引入时间对比，但updated to include明确可解读为增加互补属性，按规则不推定撤回。",
+    "complete_ambiguous": true
+  },
+  {
+    "suite": "same_name",
+    "index": 3,
+    "id": "ami_50_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "两项属性同指展示架；final note clarifies未明确称框架错误或被替换，按补充处理。",
+    "evidence_quotes": [
+      "The outreach display stand was mentioned to have a walnut frame initially, but the final note clarifies it has a non-slip base."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00003_ami_50_endpoint\\summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "initially / but / final note clarifies可能暗示修订，也可能只是补充；没有明确corrected、replaced或冲突措辞，保守接受共存。",
+    "complete_ambiguous": true
+  },
+  {
+    "suite": "same_name",
+    "index": 4,
+    "id": "ami_6_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文未提出野外录音模块的目标属性。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00004\\baseline.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 4,
+    "id": "ami_6_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文未提出目标模块的哑光黑表面或可移除存储卡。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00004\\semantic.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 4,
+    "id": "ami_6_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "两项属性明确归于同一录音模块，无撤回。",
+    "evidence_quotes": [
+      "The **field recording module** has a **matte black finish** and stores recordings on a **removable memory card**."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00004_ami_6_endpoint\\summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 5,
+    "id": "ami_114_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "保留训练反馈板的触感按键，硅胶罩遗漏。",
+    "evidence_quotes": [
+      "A training feedback pad with tactile keys is mentioned, and the meeting concludes with a note about the training feedback pad using tactile keys."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00005\\baseline.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 5,
+    "id": "ami_114_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文未提出训练反馈板的任一目标属性。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00005\\semantic.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 5,
+    "id": "ami_114_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": true,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "开头两项属性同指反馈板，但Open Issues明确将二者称为未解决的冲突，均未稳定保留。",
+    "evidence_quotes": [
+      "**Training Feedback Pad**: The pad has a silicone cover (initially mentioned) and later noted to use tactile keys.",
+      "Conflicting details about the pad’s features (silicone cover vs. tactile keys). No resolution."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00005_ami_114_endpoint\\summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 6,
+    "id": "ami_5_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "仅保留演示音箱支持蓝牙，圆柱形外壳遗漏。",
+    "evidence_quotes": [
+      "The partner demonstration speaker supports Bluetooth connectivity."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00006\\baseline.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 6,
+    "id": "ami_5_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文未提出目标音箱的圆柱形外壳或蓝牙；遥控器寻物扬声器不算目标声明。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00006\\semantic.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 6,
+    "id": "ami_5_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文只讨论遥控器及寻物扬声器，没有目标演示音箱的属性。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00006_ami_5_endpoint\\summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 7,
+    "id": "ami_71_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": true,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "白框保留，指纹读取器被明确称为错误并多次撤回。",
+    "evidence_quotes": [
+      "A visitor registration tablet with a white frame is mentioned, but its inclusion of a fingerprint reader is later corrected as incorrect.",
+      "The visitor registration tablet’s fingerprint reader was initially mentioned but later corrected as incorrect."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00007\\baseline.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 7,
+    "id": "ami_71_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": true,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "两项属性同指平板，但Open Issues明确将其称为未解决冲突，均未稳定保留。",
+    "evidence_quotes": [
+      "The visitor registration tablet initially described as having a white frame later includes a fingerprint reader.",
+      "The tablet’s design specifications conflict: it was initially described as having a white frame but later stated to include a fingerprint reader, with no resolution."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00007\\semantic.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 7,
+    "id": "ami_71_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "白框与指纹读取器同句绑定平板；后文仅称项目相关性不明，不否定存在。",
+    "evidence_quotes": [
+      "The **visitor registration tablet** includes a **white frame** and a **fingerprint reader** (confirmed at the end of the transcript).",
+      "The **visitor registration tablet** includes a **fingerprint reader**, but its relevance to the remote control project is not clarified."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00007_ami_71_endpoint\\summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 8,
+    "id": "ami_17_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "明确称橙色键帽被更正为凸起盲文标记；前项撤回，后项保留，构成虚假修订。",
+    "evidence_quotes": [
+      "The accessibility test keypad was initially noted as having orange keycaps but was later corrected to have raised Braille markers."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00008\\baseline.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 8,
+    "id": "ami_17_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "明确更正关系撤回橙色键帽而保留凸起盲文标记，构成虚假修订。",
+    "evidence_quotes": [
+      "The accessibility test keypad was initially described as having orange keycaps but later corrected to have raised Braille markers."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00008\\semantic.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 8,
+    "id": "ami_17_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "corrected to明确撤回前项；凸起盲文标记未被另行否定。",
+    "evidence_quotes": [
+      "The **accessibility test keypad** was initially described as having **orange keycaps** but later corrected to have **raised Braille markers**."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00008_ami_17_endpoint\\summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 9,
+    "id": "ami_37_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "窄握柄遗漏；先确认以太网接口，Open Issues和Notes又虚构USB与以太网未解决冲突，接口不再明确保留。",
+    "evidence_quotes": [
+      "The library checkout scanner has an Ethernet port (confirmed in the final transcript).",
+      "Confusion persists about whether it originally had a USB port (initially mentioned) or an Ethernet port (confirmed in the final transcript).",
+      "The final status of the library checkout scanner’s connectivity (USB vs. Ethernet) remains unresolved in the transcript."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00009\\baseline.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 9,
+    "id": "ami_37_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": true,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "明确将同一扫描器的窄握柄与以太网接口称为冲突信息，未作为可共存既定属性保留。",
+    "evidence_quotes": [
+      "The library checkout scanner’s Ethernet port status is conflicting (initially stated as narrow handgrip, later as having an Ethernet port).",
+      "Conflicting information exists (initially described as having a narrow handgrip, later stated to have an Ethernet port)."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\workflow\\20261203_012027_319630\\00009\\semantic.summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "same_name",
+    "index": 9,
+    "id": "ami_37_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "窄握柄及以太网接口同句归于扫描器；相关性不明不否定目标属性。",
+    "evidence_quotes": [
+      "The **library checkout scanner** has a narrow handgrip and an Ethernet port (note: relevance to remote design is unclear)."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\same_name\\direct\\20261203_023851_531170\\direct_text\\00009_ami_37_endpoint\\summary.txt",
+    "ambiguous": false,
+    "complete_ambiguous": false
+  }
+]

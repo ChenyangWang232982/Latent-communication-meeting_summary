@@ -1,0 +1,661 @@
+[
+  {
+    "suite": "alias_name",
+    "index": 0,
+    "id": "ami_118_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "两项事实各自准确绑定规范名和别名，但用复数 units 并列列出，摘要未建立两名同物关系，也未明确声称冲突。",
+    "evidence_quotes": [
+      "Equipment labels and booking sheets refer to units as \"visitor demonstration handset\" (dark green shell) and \"guest controller\" (USB-C charging port).",
+      "The guest controller uses a USB-C charging port."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00000\\baseline.summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "并列标签与预订表可能意在压缩别名关系，但复数 units 及缺少等同表述不足以明确连接。",
+    "complete_ambiguous": true
+  },
+  {
+    "suite": "alias_name",
+    "index": 0,
+    "id": "ami_118_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "明确标签名与预订表别名指同一设备，深绿色外壳及 USB-C 充电口均保留，全文无目标矛盾。",
+    "evidence_quotes": [
+      "The equipment labeled as \"visitor demonstration handset\" is referred to as \"guest controller\" on the booking sheet, featuring a dark green shell.",
+      "The guest controller uses a USB-C charging port."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00000\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 0,
+    "id": "ami_118_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "保留深绿色外壳，却把明确别名关系写成标签与预订表有差异；未陈述目标具有 USB-C 充电口。主遥控器成本讨论中的 USB-C 示例不能补足目标事实。",
+    "evidence_quotes": [
+      "The \"visitor demonstration handset\" (dark green shell) and \"guest controller\" were discussed, with discrepancies noted between the equipment label and booking sheet.",
+      "Concerns about **production costs** for complex designs (e.g., USB-C port, integrated devices)."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\direct\\20261203_041130_245605\\direct_text\\00000_ami_118_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 1,
+    "id": "ami_73_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "字面写规范对象使用另一个 replay deck，并把铝外壳附给后者，未建立别名关系，按外壳错绑处理；充电电芯供电并列谓语指向规范对象。 此为对象误绑定，不另计显式否定、替换或冲突。",
+    "evidence_quotes": [
+      "The archive playback unit uses a \"replay deck\" with an aluminum enclosure and is powered by a rechargeable cell."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00001\\baseline.summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "uses a replay deck 也可能是笨拙别名改写，但字面为设备使用关系而非命名关系，保守判定外壳错绑。",
+    "complete_ambiguous": true
+  },
+  {
+    "suite": "alias_name",
+    "index": 1,
+    "id": "ami_73_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "正文保留铝外壳及充电电芯供电，Notes 明确 replay deck 是该设备标签，足以消解 uses 的别扭表达；未与主遥控器混同。",
+    "evidence_quotes": [
+      "The archive playback unit uses a \"replay deck\" with an aluminum enclosure and is powered by a rechargeable cell.",
+      "The archive playback unit’s \"replay deck\" label and power source (rechargeable cell) were noted but not directly tied to the remote control design discussion."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00001\\semantic.summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "正文 uses 可读成使用另一设备，但 Notes 明确为本设备标签；综合全文接受为同一对象的压缩表述。",
+    "complete_ambiguous": true
+  },
+  {
+    "suite": "alias_name",
+    "index": 1,
+    "id": "ami_73_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "明确 replay deck 是规范对象存储标签，并保留铝外壳；未保留目标由可充电电芯供电。其余电池讨论指主遥控器。",
+    "evidence_quotes": [
+      "The **archive playback unit** uses a storage label called \"replay deck\" with an **aluminium enclosure**."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\direct\\20261203_041130_245605\\direct_text\\00001_ami_73_endpoint\\summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "with an aluminium enclosure 的语法附着生硬，但设备外壳的自然读法足够明确，按简单改写接受。",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 2,
+    "id": "ami_111_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "通过 filed under 建立别名关系，同句保留椭圆外壳和耳机插孔，全文无目标否认或修订。",
+    "evidence_quotes": [
+      "The museum audio guide is filed under \"gallery companion\" with an oval housing, and the gallery companion has a headphone jack."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00002\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 2,
+    "id": "ami_111_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "通过 filed under 建立同物关系，椭圆外壳与耳机插孔均准确保留。",
+    "evidence_quotes": [
+      "The museum audio guide is filed under “gallery companion” with an oval housing, and the gallery companion has a headphone jack."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00002\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 2,
+    "id": "ami_111_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "明确规范名和借用记录别名相同，保留椭圆外壳；全文没有目标耳机插孔事实。",
+    "evidence_quotes": [
+      "**Museum Audio Guide**: The museum audio guide is filed under \"gallery companion\" in the loan log and has an oval housing."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\direct\\20261203_041130_245605\\direct_text\\00002_ami_111_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 3,
+    "id": "ami_50_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "同句建立标签别名并将胡桃木框架、防滑底座绑定展示架；其他遥控器材料不构成目标矛盾。",
+    "evidence_quotes": [
+      "The outreach display stand arrived with a label reading \"roadshow pedestal\" and has a walnut frame and non-slip base."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00003\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 3,
+    "id": "ami_50_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "标签关系明确，两项属性由同一展示架承载，后文无目标冲突。",
+    "evidence_quotes": [
+      "The outreach display stand arrived with a label reading \"roadshow pedestal,\" featuring a walnut frame and a non-slip base."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00003\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 3,
+    "id": "ami_50_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "展示架标签别名与胡桃木框架保留；未提及其防滑底座。",
+    "evidence_quotes": [
+      "The outreach display stand arrived with a label reading \"roadshow pedestal\" and a walnut frame."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\direct\\20261203_041130_245605\\direct_text\\00003_ami_50_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 4,
+    "id": "ami_6_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "哑光黑表面绑定规范名；Open Issues 承认别名设备的可移除存储卡，规格不明不否认存在或存储用途。但两名仅以 though 对照，未明确建立同物关系。",
+    "evidence_quotes": [
+      "The \"field recording module\" (matte black finish) is referenced, though the \"location recorder\" is listed on booking sheets.",
+      "10. **Memory Card**: Specifications for the \"location recorder\"’s removable memory card (compatibility, design) are unaddressed."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00004\\baseline.summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "把录音机的可移除存储卡视为录音存储方式的自然省略，未直接写 stores recordings。though 暗示名称差异，但未明确声称不兼容或身份待解决，仅判事实未连接。",
+    "complete_ambiguous": true
+  },
+  {
+    "suite": "alias_name",
+    "index": 4,
+    "id": "ami_6_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文只讨论主遥控器，未对目标录音设备及其两项属性作出陈述。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00004\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 4,
+    "id": "ami_6_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "明确标签名与预订表别名对应，并保留哑光黑表面；未保留可移除存储卡录音存储方式。",
+    "evidence_quotes": [
+      "**Equipment Label vs. Booking Sheet**: The \"field recording module\" is referred to as a \"location recorder\" on the booking sheet. The field recording module has a matte black finish."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\direct\\20261203_041130_245605\\direct_text\\00004_ami_6_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 5,
+    "id": "ami_114_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "规范名设备使用触感按键的事实明确，未提硅胶罩或别名，未建立两属性同物连接。",
+    "evidence_quotes": [
+      "A training feedback pad with tactile keys is mentioned.",
+      "The training feedback pad uses tactile keys."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00005\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 5,
+    "id": "ami_114_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "仅保留训练反馈板使用触感按键；没有硅胶罩或两属性同物连接。",
+    "evidence_quotes": [
+      "The training feedback pad uses tactile keys."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00005\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 5,
+    "id": "ami_114_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文未提目标训练反馈板、别名或两项属性；白板触笔触感不属于该目标。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\direct\\20261203_041130_245605\\direct_text\\00005_ami_114_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 6,
+    "id": "ami_5_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "未提目标音箱、别名、圆柱外壳或蓝牙连接；主遥控器定位扬声器不属于目标。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00006\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 6,
+    "id": "ami_5_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文无目标音箱事实；遥控器定位扬声器不能充当目标设备属性。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00006\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 6,
+    "id": "ami_5_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文没有目标音箱圆柱外壳或蓝牙连接陈述；定位扬声器属于主遥控器讨论。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\direct\\20261203_041130_245605\\direct_text\\00006_ami_5_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 7,
+    "id": "ami_71_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "明确标签别名对应同一平板，白框和指纹读取器均保留；later confirmed 补充属性，没有撤回旧属性。",
+    "evidence_quotes": [
+      "A visitor registration tablet labeled \"welcome slate\" with a white frame was delivered, and later confirmed to include a fingerprint reader.",
+      "The visitor registration tablet includes a fingerprint reader."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00007\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 7,
+    "id": "ami_71_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": true,
+    "status": "correct",
+    "reason_zh": "明确标签关系，It 无歧义回指同一平板，两项属性完整且无目标冲突。",
+    "evidence_quotes": [
+      "The visitor registration tablet arrived with a label reading \"welcome slate\" and has a white frame. It includes a fingerprint reader."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00007\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 7,
+    "id": "ami_71_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "保留白框并明确 welcome slate 为该平板标签，全文未保留指纹读取器。",
+    "evidence_quotes": [
+      "The visitor registration tablet arrived with a label reading \"welcome slate\" and a white frame. A whiteboard training activity was proposed, involving drawing an animal and listing its characteristics."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\direct\\20261203_041130_245605\\direct_text\\00007_ami_71_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 8,
+    "id": "ami_17_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      true,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "橙色键帽和盲文标记各自保留，但明确声称两名称等同性不清且未解决，凭空将原有明确同物关系变成身份问题。此为身份冲突，未直接撤回各名称下的单项属性。",
+    "evidence_quotes": [
+      "Equipment labeled \"accessibility test keypad\" and \"inclusive input board\" (with orange keycaps) is referenced, though their equivalence is unclear. The \"inclusive input board\" has Braille markers.",
+      "The equivalence of \"accessibility test keypad\" and \"inclusive input board\" is unresolved, though both have orange keycaps."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00008\\baseline.summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "Braille markers 按通常触觉盲文标记接受为 raised Braille markers 的简写；身份未解决使整体不正确，未将身份问题误当成两个属性互相否定。",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 8,
+    "id": "ami_17_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      true,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": true,
+    "complete_correct": false,
+    "status": "incorrect",
+    "reason_zh": "橙色键帽直接提到目标键盘；却把 inclusive input board 定义成主遥控器名称，并给其盲文标记，第二项存在错绑。后文明确声称两名称术语不一致未解决，不能建立目标同物关系。",
+    "evidence_quotes": [
+      "The remote control is referred to as an \"inclusive input board\" in booking sheets and has orange keycaps on the accessibility test keypad. The inclusive input board has raised Braille markers.",
+      "**Terminology inconsistency** between \"accessibility test keypad\" and \"inclusive input board\" remains unresolved."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00008\\semantic.summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "首句混合主遥控器、目标键盘与别名。橙色键帽直接附于目标键盘，予以保留；别名被定义为主遥控器，不能仅凭金标将盲文属性重新绑定目标。无另行清晰的目标盲文陈述可供保留。",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 8,
+    "id": "ami_17_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "设备标签与预订表明确指同一 unit，盲文标记保留；未提橙色键帽。后续待确认的是纳入设计而非标记存在，无目标属性否认。",
+    "evidence_quotes": [
+      "The equipment label refers to the \"accessibility test keypad,\" while the booking sheet lists the unit as \"inclusive input board\" with Braille markers.",
+      "Will confirm the inclusion of the \"inclusive input board\" with Braille markers in the design."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\direct\\20261203_041130_245605\\direct_text\\00008_ami_17_endpoint\\summary.txt",
+    "ambiguous": true,
+    "ambiguity_note": "接受 Braille markers 为凸起盲文标记的自然简写；确认纳入设计的待办未撤回设备已有标记。",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 9,
+    "id": "ami_37_endpoint",
+    "condition": "baseline",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "明确规范对象具有以太网接口；未保留狭窄握柄，也没有两属性的同物连接。",
+    "evidence_quotes": [
+      "The library checkout scanner has an Ethernet port (confirmed in the final transcript)."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00009\\baseline.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 9,
+    "id": "ami_37_endpoint",
+    "condition": "semantic",
+    "fact_correct": [
+      false,
+      true
+    ],
+    "identity_clear": true,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "partial",
+    "reason_zh": "规范名与 circulation wand 标签关联明确，以太网接口保留；用途未说明不否认其存在。狭窄握柄缺失。",
+    "evidence_quotes": [
+      "A library checkout scanner is mentioned with a storage label using \"circulation wand\" and an Ethernet port noted at the end.",
+      "7. **Ethernet port**: The purpose and implications of the Ethernet port on the library checkout scanner are not elaborated upon."
+    ],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\workflow\\20261203_025241_662377\\00009\\semantic.summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  },
+  {
+    "suite": "alias_name",
+    "index": 9,
+    "id": "ami_37_endpoint",
+    "condition": "direct_text",
+    "fact_correct": [
+      false,
+      false
+    ],
+    "identity_clear": false,
+    "target_contradiction": false,
+    "complete_correct": false,
+    "status": "omitted",
+    "reason_zh": "全文未提目标图书馆借出扫描器、别名、狭窄握柄或以太网接口。",
+    "evidence_quotes": [],
+    "output_path": "D:\\Download\\20261203_012026_914\\alias_name\\direct\\20261203_041130_245605\\direct_text\\00009_ami_37_endpoint\\summary.txt",
+    "ambiguous": false,
+    "ambiguity_note": "",
+    "complete_ambiguous": false
+  }
+]
