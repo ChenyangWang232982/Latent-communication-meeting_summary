@@ -9,7 +9,7 @@ from pathlib import Path
 from chunk_specialist_workflow.components.thinking import split_thinking
 from receiver_kv_workflow.cache import generate
 from receiver_kv_workflow.engine import ReceiverKVConfig, ReceiverKVRunner
-from receiver_kv_workflow.prompts import SYSTEM, SUMMARY_REQUEST
+from receiver_kv_workflow.prompts import FINAL_DECISION_ORDER, SYSTEM, SUMMARY_REQUEST
 
 
 def reports_request(reports):
@@ -17,14 +17,9 @@ def reports_request(reports):
         SUMMARY_REQUEST.replace("in the transcript's language", "in the reports' language")
         + '\nUse the following local reports as the only available meeting evidence. '
         'They are unverified notes and may contain errors, overlaps or omissions. '
-        'Compare reports about the same issue before writing the final summary. '
-        'Distinguish proposals, tentative decisions, confirmed decisions and unresolved issues. '
-        'Retain the latest supported status and its conditions without inventing missing details. '
-        'Reports follow primary-window order; supplementary blocks may refer to other times. '
-        'Use explicit chronology and block provenance when available; repetition and report order '
-        'alone do not establish agreement. Preserve uncertainty when the reports cannot resolve a conflict. '
         'Return only Key Context, Decisions, Action Items and Open Issues.\n'
         'BEGIN LOCAL REPORTS\n' + json.dumps(reports, ensure_ascii=False) + '\nEND LOCAL REPORTS'
+        + FINAL_DECISION_ORDER
     )
 
 

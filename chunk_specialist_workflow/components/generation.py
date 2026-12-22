@@ -2,7 +2,7 @@
 import json
 import time
 
-from receiver_kv_workflow.prompts import SYSTEM, SUMMARY_REQUEST, selected_evidence_excerpts
+from receiver_kv_workflow.prompts import FINAL_DECISION_ORDER, SYSTEM, SUMMARY_REQUEST, selected_evidence_excerpts
 from receiver_kv_workflow.cache import generate, select_cache, size_bytes
 from .windows import selected_windows, target_parts
 from .thinking import split_thinking
@@ -133,6 +133,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         request += ('\nReports are ordered by their primary windows, but supplementary evidence can come '
                     'from earlier or later source blocks. Use source order, not report order alone, '
                     'when interpreting revisions. Block IDs are provenance hints, not verified citations.')
+    request += FINAL_DECISION_ORDER
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
     return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),

@@ -4,6 +4,16 @@ SYSTEM = (
     "Do not infer an owner from the speaker or invent dates."
 )
 
+FINAL_DECISION_ORDER = (
+    "\nBefore writing Decisions, group competing statements about the same choice and scope. "
+    "Trace each choice from proposal through any acceptance, revision, rejection or deferral. "
+    "Use explicit wording and source positions tied to individual statements when available. "
+    "A window can contain earlier or later supplementary evidence; its index cannot date an individual claim. "
+    "Write one outcome per choice, preserving how tentative it was. Mention an earlier proposal only "
+    "if it clarifies a change. A later suggestion alone leaves an existing agreement in place. "
+    "Keep compatible details together. If the sequence or outcome is unclear, say what remains uncertain."
+)
+
 ROLE_QUERIES = {
     "decisions": "Which proposals were accepted, rejected, deferred or revised? Find the final decision and its qualifications.",
     "actions": "What tasks were assigned or promised, by whom, with what deadline? Include invitations and follow-up responsibilities.",
