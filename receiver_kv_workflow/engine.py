@@ -34,8 +34,6 @@ class ReceiverKVConfig:
     specialist_top_p: float = 0.9
     specialist_repetition_penalty: float = 1.1
     summary_thinking: bool = True
-    specialist_attention: str = 'off'
-    pair_recency: float = 1.25
 
 
 class ReceiverKVRunner:
