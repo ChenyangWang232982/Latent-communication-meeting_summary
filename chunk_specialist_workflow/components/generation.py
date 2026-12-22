@@ -32,7 +32,14 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                        parts, runner.config.specialist_overlap))
     stages, reports, thinking_outputs = {}, [], {}
 
-    def decode(stage, request, positions, seed, temperature, top_p, penalty):
+    mode = runner.config.specialist_attention if semantic_context and communication == 'kv' else 'off'
+
+    def decode(stage, request, positions, seed, temperature, top_p, penalty, window=None):
+        source_bias = None
+        if window is not None and mode != 'off':
+            from .attention import evidence_bias
+            positions, bias = evidence_bias(window, blocks, protected, len(prefix), mode, runner.config.pair_recency)
+            source_bias = runner.torch.tensor(bias, device=runner.device, dtype=runner.model.dtype)
         thinking = stage.endswith('chunk_summary') and runner.config.summary_thinking
         if communication == 'text':
             excerpts, _, _ = selected_evidence_excerpts(runner.tokenizer, transcript, positions)
@@ -57,7 +64,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
             absolute_start=len(prefix) if communication == 'kv' else 0,
             context_limit=runner.context_limit, temperature=temperature, top_p=top_p,
             top_k=runner.config.top_k, repetition_penalty=penalty,
-            on_progress=progress,
+            on_progress=progress, source_bias=source_bias,
             on_snapshot=(lambda event: on_generation(dict(stage=stage, **event))) if on_generation else None,
             on_token=(lambda logits, token, step: generated_ids.append(token)) if thinking else None)
         del incoming
@@ -102,7 +109,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 'Report consequential revisions with their source order when clear.')
         answer = decode(stage, request, window['positions'], runner.config.seed+index,
                         runner.config.specialist_temperature, runner.config.specialist_top_p,
-                        runner.config.specialist_repetition_penalty)
+                        runner.config.specialist_repetition_penalty, window)
         report = dict(window=index, report=answer)
         if semantic_context:
             report.update(primary_block_ids=window['primary_block_ids'],
@@ -135,7 +142,10 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     'when interpreting revisions. Block IDs are provenance hints, not verified citations.')
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
-    return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),
+    return answer, dict(communication=communication,
+        input_layout='full_source_window_focus' if mode == 'full' else 'selected_context_windows',
+        specialist_attention=mode, pair_recency=runner.config.pair_recency if mode != 'off' else None,
+        synthesis_selected_positions=list(selected),
         transcript_tokens=transcript_tokens, target_specialist_parts=parts, actual_specialist_windows=len(windows),
         reports=reports, windows=windows, stages=stages, thinking_outputs=thinking_outputs,
         pipeline_seconds=time.perf_counter()-started,

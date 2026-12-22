@@ -32,12 +32,22 @@ def select_cache(cache, indices):
     return result
 
 
-def forward_tokens(model, ids, cache, absolute_start, **kwargs):
+def biased_mask(source_bias, physical, length):
+    """Source rows precede the prompt and decoded tokens in physical cache order."""
+    mask = source_bias.new_zeros((length, physical + length))
+    mask[:, :source_bias.numel()] = source_bias
+    if length > 1:
+        mask[:, physical:].fill_(float('-inf')).triu_(diagonal=1)
+    return mask[None, None]
+
+
+def forward_tokens(model, ids, cache, absolute_start, *, source_bias=None, **kwargs):
     physical = 0 if cache is None else cache.get_seq_length()
     positions = torch.arange(absolute_start, absolute_start + ids.shape[1], device=ids.device)
     return model(
         input_ids=ids, past_key_values=cache,
-        attention_mask=torch.ones((1, physical + ids.shape[1]), device=ids.device, dtype=torch.long),
+        attention_mask=(biased_mask(source_bias, physical, ids.shape[1]) if source_bias is not None
+                        else torch.ones((1, physical + ids.shape[1]), device=ids.device, dtype=torch.long)),
         position_ids=positions.unsqueeze(0), use_cache=True, return_dict=True,
         **kwargs,
     )
@@ -45,7 +55,7 @@ def forward_tokens(model, ids, cache, absolute_start, **kwargs):
 
 def generate_from_prefill(model, tokenizer, output, *, next_position, context_limit,
                           temperature=0.0, top_p=1.0, top_k=0, repetition_penalty=1.0, on_progress=None, on_snapshot=None,
-                          on_token=None):
+                          on_token=None, source_bias=None):
     """Decode after a caller has already prefetched a complete receiver prompt."""
     if not math.isfinite(repetition_penalty) or repetition_penalty < 1:
         raise ValueError("repetition_penalty must be finite and >= 1")
@@ -111,7 +121,8 @@ def generate_from_prefill(model, tokenizer, output, *, next_position, context_li
         if on_snapshot is not None and (len(generated) == 16 or len(generated) % 256 == 0):
             snapshot()
         if step + 1 < remaining:
-            output = forward_tokens(model, token, output.past_key_values, next_position, logits_to_keep=1)
+            output = forward_tokens(model, token, output.past_key_values, next_position,
+                                    source_bias=source_bias, logits_to_keep=1)
             next_position += 1
     # Count the generated sequence itself, not a re-tokenization of decoded text.
     content = generated[:-1] if stopped else generated
@@ -126,17 +137,18 @@ def generate_from_prefill(model, tokenizer, output, *, next_position, context_li
 
 @torch.inference_mode()
 def generate(model, tokenizer, cache, suffix, *, absolute_start, context_limit,
-             temperature=0.0, top_p=1.0, top_k=0, repetition_penalty=1.0, on_progress=None, on_snapshot=None, on_token=None):
+             temperature=0.0, top_p=1.0, top_k=0, repetition_penalty=1.0, on_progress=None, on_snapshot=None, on_token=None,
+             source_bias=None):
     """Caller supplies a disposable cache. Never mutates the source cache."""
     if absolute_start + suffix.shape[1] >= context_limit:
         raise ValueError("The prompt leaves no room for generated tokens in the model context; no input was truncated.")
     if on_progress is not None:
         on_progress({"phase": "prompt_prefill", "prompt_tokens": suffix.shape[1]})
-    output = forward_tokens(model, suffix, cache, absolute_start, logits_to_keep=1)
+    output = forward_tokens(model, suffix, cache, absolute_start, source_bias=source_bias, logits_to_keep=1)
     answer, generated, cap_hit, counts = generate_from_prefill(
         model, tokenizer, output,
         next_position=absolute_start + suffix.shape[1], context_limit=context_limit,
         temperature=temperature, top_p=top_p, top_k=top_k, repetition_penalty=repetition_penalty, on_progress=on_progress, on_snapshot=on_snapshot,
-        on_token=on_token,
+        on_token=on_token, source_bias=source_bias,
     )
     return answer, generated, cap_hit, counts

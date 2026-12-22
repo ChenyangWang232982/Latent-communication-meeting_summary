@@ -17,8 +17,15 @@ def arguments():
     parser.add_argument('--output-dir', type=Path, default=Path('output/receiver_kv'))
     parser.add_argument('--metrics-dir', type=Path, default=Path('test_result/receiver_kv'))
     parser.add_argument('--routing-audit', action='store_true')
+    parser.add_argument('--specialist-attention', choices=['off', 'window', 'full'], default='off')
+    parser.add_argument('--pair-recency', type=float, default=1.25,
+                        help='Extra relative attention multiplier for later matched blocks (1 disables)')
     parser.add_argument('--variants', nargs='+', choices=['chunk_kv', 'chunk_text'], default=['chunk_kv'])
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.specialist_attention != 'off':
+        if 'chunk_text' in args.variants or not 1 <= args.pair_recency < float('inf'):
+            parser.error('Specialist attention requires chunk_kv only and finite pair-recency >= 1')
+    return args
 
 
 def log(message):
@@ -69,7 +76,7 @@ def main():
     report = {k: v for k, v in result.items() if k not in ('answers', 'handoffs', 'chunk_specialists', 'chunk_specialists_by_variant', 'routing_audit')}
     report.update(model=args.model, source_file=str(args.transcript), settings=asdict(config))
     (metrics_dir / 'metrics.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
-    rows = ['Semantic-supplemented selected-context window specialists (V3)',
+    rows = [f'Semantic specialists (V3), attention={config.specialist_attention}, pair_recency={config.pair_recency}',
             'variant | ROUGE-L | pipeline sec | all-stage input/output token events | final output tokens']
     for variant, measurement in result['variants'].items():
         rows.append(f"{variant} | {measurement['rouge_l_f1']} | {measurement['pipeline_seconds_excluding_model_load']:.2f} | "
