@@ -52,8 +52,10 @@ class SupplementRunner(ReceiverKVRunner):
         retrieval_seconds = time.perf_counter() - start
         self.progress(f'post-selection matching complete; {sum(w["added_positions"] for w in augmented)} '
                       'additional local KV position events')
-        order = ['baseline', 'semantic'] if self.pair_index % 2 == 0 else ['semantic', 'baseline']
-        order = [name for name in order if name in getattr(self, 'conditions', ('baseline', 'semantic'))]
+        order = [name for name in ('baseline', 'semantic', 'attention_window', 'attention_full')
+                 if name in getattr(self, 'conditions', ('baseline', 'semantic'))]
+        rotation = self.pair_index % len(order)
+        order = order[rotation:] + order[:rotation]
         self.pair_index += 1
         conditions = {}
         # Both conditions receive identical instructions, seeds and global final evidence.
@@ -63,12 +65,14 @@ class SupplementRunner(ReceiverKVRunner):
             def snapshot(event, condition=condition):
                 if callback:
                     callback(dict(event, stage=condition + '_' + event['stage']))
+            attention = {'attention_window': 'window', 'attention_full': 'full'}.get(condition, 'off')
             answer, detail = run_specialists(self, transcript, prefix, protected, selected, source, blocks,
                 **dict(kwargs, on_generation=snapshot),
-                windows=base if condition == 'baseline' else augmented, semantic_context=True)
+                windows=base if condition == 'baseline' else augmented, semantic_context=True,
+                specialist_attention=attention)
             conditions[condition] = dict(answer=answer, detail=detail)
         self.paired = dict(conditions=conditions, execution_order=order,
             retrieval=dict(**encoder, seconds=retrieval_seconds, method=METHOD),
             supplement_blocks=self.supplement_blocks, excluded_neighbor_radius=self.neighbor_radius)
-        primary = conditions['semantic'] if 'semantic' in conditions else conditions['baseline']
+        primary = conditions.get('semantic', next(iter(conditions.values())))
         return primary['answer'], primary['detail']

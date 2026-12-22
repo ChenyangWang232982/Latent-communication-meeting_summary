@@ -22,7 +22,7 @@ def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
 
 def run_specialists(runner, transcript, prefix, protected, selected, source, blocks, *, on_generation=None,
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
-                    semantic_context=False):
+                    semantic_context=False, specialist_attention=None):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -32,7 +32,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                        parts, runner.config.specialist_overlap))
     stages, reports, thinking_outputs = {}, [], {}
 
-    mode = runner.config.specialist_attention if semantic_context and communication == 'kv' else 'off'
+    mode = (specialist_attention or runner.config.specialist_attention) if semantic_context and communication == 'kv' else 'off'
 
     def decode(stage, request, positions, seed, temperature, top_p, penalty, window=None):
         source_bias = None

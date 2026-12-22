@@ -105,6 +105,26 @@ class EvaluationTest(unittest.TestCase):
             self.assertEqual(set(result['means']), {'semantic', 'direct_text'})
             self.assertEqual(result['paired_samples'], 2)
 
+    def test_attention_comparison_without_direct_run(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workflow, _ = self.fixture(Path(temp))
+            path = workflow / 'manifest.json'
+            manifest = json.loads(path.read_text())
+            manifest['conditions'] = ['semantic', 'attention_window', 'attention_full']
+            save(path, manifest)
+            for index in range(2):
+                case = workflow / f'{index:05d}'
+                for condition in manifest['conditions'][1:]:
+                    for suffix in ('summary.txt', 'specialists.json', 'metrics.json'):
+                        (case / f'{condition}.{suffix}').write_bytes(
+                            (case / f'semantic.{suffix}').read_bytes())
+            report = json.loads((evaluate(workflow) / 'summary.json').read_text())
+            self.assertEqual(report['paired_samples'], 2)
+            self.assertEqual(set(report['means']), set(manifest['conditions']))
+            self.assertEqual(set(report['ablations']), {
+                'attention_window_minus_semantic', 'attention_full_minus_semantic',
+                'attention_full_minus_attention_window'})
+
     def test_generation_settings_must_match(self):
         with tempfile.TemporaryDirectory() as temp:
             workflow, direct = self.fixture(Path(temp))

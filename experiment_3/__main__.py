@@ -42,8 +42,9 @@ def run(args):
         sample_ids=[r.id for r in records], supplement_blocks=args.supplement_blocks,
         exclude_neighbor_blocks=args.exclude_neighbor_blocks,
         retrieval_method=METHOD,
-        note='Same selected positions and final source KV. Baseline also receives provenance instructions. '
-             'Semantic condition has more local evidence. Not an equal-evidence-volume intervention.'))
+        note='Shared selection, retrieval, generation settings and final source KV. '
+             'Baseline uses primary windows; semantic uses supplemented windows. '
+             'Attention_window biases supplemented windows; attention_full includes all source KV with background downweighting.'))
     print('Experiment directory:', folder, flush=True)
     runner = SupplementRunner(config, supplement_blocks=args.supplement_blocks,
         neighbor_radius=args.exclude_neighbor_blocks, conditions=conditions, progress=lambda s: print(s, flush=True))
@@ -74,8 +75,8 @@ def run(args):
                 (case / f'{condition}.summary.txt').write_text(entry['answer'] + '\n', encoding='utf-8')
                 atomic_json(case / f'{condition}.specialists.json', entry['detail'])
                 costs = measurement(result, entry['detail'],
-                    extra_seconds=pair['retrieval']['seconds'] if condition == 'semantic' else 0,
-                    extra_encoder_tokens=pair['retrieval']['embedding_input_tokens'] if condition == 'semantic' else 0)
+                    extra_seconds=pair['retrieval']['seconds'] if condition != 'baseline' else 0,
+                    extra_encoder_tokens=pair['retrieval']['embedding_input_tokens'] if condition != 'baseline' else 0)
                 atomic_json(case / f'{condition}.metrics.json', costs)
                 rows.append(dict(index=index, id=record.id, condition=condition, **costs))
             atomic_json(case / 'pair.json', dict(execution_order=pair['execution_order'], retrieval=pair['retrieval']))
@@ -125,8 +126,10 @@ if __name__ == '__main__':
     parser.add_argument('--benchmark', choices=('ami', 'icsi', 'qmsum_committee', 'meetingbank'), default='ami')
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/experiment_3'))
     parser.add_argument('--num-samples', type=int, default=3, help='0 means all records')
-    parser.add_argument('--conditions', choices=('baseline', 'semantic'), nargs='+', default=['baseline', 'semantic'],
+    parser.add_argument('--conditions', choices=('baseline', 'semantic', 'attention_window', 'attention_full'), nargs='+', default=['baseline', 'semantic'],
                         help='Use semantic alone for V3 vs direct comparison without redundant baseline generation')
+    parser.add_argument('--pair-recency', type=float, default=1.25,
+                        help='Relative prior multiplier for later matched blocks')
     parser.add_argument('--supplement-blocks', type=int, default=2)
     parser.add_argument('--exclude-neighbor-blocks', type=int, default=1)
     run(parser.parse_args())
