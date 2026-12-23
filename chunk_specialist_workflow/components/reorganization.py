@@ -1,9 +1,9 @@
 """Reorganize disjoint groups of related meeting notes into summary sections."""
 import json
-from collections import Counter
+import re
 
 from .consolidation import FINAL_TOKEN_BUDGET
-from .deduplication import SECTION_HEADINGS, parse_array, render_summary
+from .deduplication import SECTION_HEADINGS, render_summary
 
 
 def topic_groups(items, pairs):
@@ -36,8 +36,8 @@ def reorganization_request(groups):
         'Reorganize these groups of meeting notes into a coherent and concise meeting summary. '
         'Each group contains potentially related claims, not necessarily duplicate or equivalent facts. '
         'Read all groups and the selected source. Resolve actual revisions and distinguish tentative '
-        'proposals from supported decisions. For each changed group, return the complete set of '
-        'distinct supported facts that should survive from that group. A related decision, assigned '
+        'proposals from supported decisions. Consider relevant facts across groups and reorganize '
+        'them into four complete sections. A related decision, assigned '
         'action and unresolved implementation dependency belong in different sections when each adds '
         'information. Preserve owners, dates, quantities, units, scope, conditions and negations. '
         'Merge redundant wording and omit unsupported or inconsequential details. '
@@ -45,40 +45,46 @@ def reorganization_request(groups):
         'actions for explicit future obligations; open_issues for unresolved matters at meeting end. '
         'Do not move a final decision into context or present it as an open issue. '
         f'Aim for about {FINAL_TOKEN_BUDGET} tokens in the final assembled notes. '
-        'Return a JSON array with at most one object per changed group, using its group id. '
-        'Use {"id":1,"items":[{"section":"decisions","text":"decision text"},'
-        '{"section":"open_issues","text":"remaining issue"}]} as the output structure. '
-        'Each output item is one concise bullet in the source language. Allowed sections are context, '
-        'decisions, actions, open_issues. The items list replaces every original note in that group. '
-        'An empty list removes the group only if it contains no necessary supported information. '
-        'Omit a group from the response if its original notes should be kept unchanged. '
+        'Return one JSON object with exactly four keys: '
+        '{"context":["background"],"decisions":["decision"],"actions":["task"],'
+        '"open_issues":["remaining issue"]}. Each value is an array of concise bullet text strings '
+        'in the source language. Use an empty array if that section has no supported content. '
+        'This object is the complete final summary; preserve every important supported detail that '
+        'should appear. Include each distinct fact once, in its appropriate section. '
+        'Do not return group IDs, edit instructions, or introductory text. '
         'Return JSON only.\nBEGIN GROUPS\n' + json.dumps(groups, ensure_ascii=False) + '\nEND GROUPS'
     )
 
 
 def apply_reorganization(groups, answer):
-    """One replacement per group; retain unchanged or invalid groups verbatim."""
-    rows, error = parse_array(answer)
-    by_id = {group['id']: group for group in groups}
-    counts = Counter(row['id'] for row in rows
-                     if isinstance(row, dict) and type(row.get('id')) is int)
-    replacements = {}
-    audit = []
-    for row in rows:
-        valid = isinstance(row, dict) and type(row.get('id')) is int
-        if valid:
-            group_id, items = row['id'], row.get('items')
-            valid = (group_id in by_id and counts[group_id] == 1 and isinstance(items, list)
-                     and all(isinstance(item, dict) and isinstance(item.get('section'), str)
-                             and item['section'] in SECTION_HEADINGS and isinstance(item.get('text'), str)
-                             and bool(item['text'].strip()) for item in items))
-        audit.append(dict(response=row, valid=bool(valid)))
-        if valid:
-            replacements[group_id] = [dict(section=item['section'], text=item['text'].strip()) for item in items]
-    ordered = []
-    for group in groups:
-        ordered.extend(replacements.get(group['id'], group['items']))
-    return render_summary(ordered), dict(parse_error=error, raw_response=answer, edits=audit,
-        before_count=sum(len(group['items']) for group in groups), after_count=len(ordered),
-        counts=dict(groups=len(groups), reorganized=len(replacements), unchanged=len(groups)-len(replacements)),
+    """Render the complete structured summary once, or fall back to the original notes."""
+    original = [item for group in groups for item in group['items']]
+    response = None
+    try:
+        content = re.sub(r'^\s*```(?:json)?\s*|\s*```\s*$', '', answer.strip(), flags=re.IGNORECASE)
+        response = json.loads(content)
+        if not isinstance(response, dict) or set(response) != set(SECTION_HEADINGS):
+            raise ValueError('Expected exactly four section arrays in a JSON object')
+        for bullets in response.values():
+            if not isinstance(bullets, list) or not all(isinstance(text, str) and text.strip() for text in bullets):
+                raise ValueError('Section values must be arrays of non-empty strings')
+        if original and not any(response.values()):
+            raise ValueError('Empty summary for non-empty notes')
+        selected = [dict(section=role, text=text.strip())
+                    for role in SECTION_HEADINGS for text in response[role]]
+        error = None
+    except (ValueError, TypeError) as exc:
+        selected = sorted(original, key=lambda item: item['id'])
+        error = str(exc)
+    # Remove identical text within a section without making semantic judgments.
+    ordered, seen = [], set()
+    for item in selected:
+        key = (item['section'], item['text'].strip())
+        if key not in seen:
+            ordered.append(item)
+            seen.add(key)
+    return render_summary(ordered), dict(parse_error=error, raw_response=answer,
+        edits=[dict(response=response, valid=error is None)], before_count=len(original),
+        after_count=len(ordered), counts=dict(groups=len(groups), fallback=error is not None,
+            exact_duplicates_removed=len(selected)-len(ordered)),
         retained_items=ordered)

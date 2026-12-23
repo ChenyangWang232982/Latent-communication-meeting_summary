@@ -184,10 +184,9 @@ class CompressionTest(unittest.TestCase):
             open_issues='- Shape and strength unresolved'))
         groups = topic_groups(items, [{'ids': [1, 3]}, {'ids': [3, 5]}, {'ids': [4, 5]}])
         self.assertEqual([[i['id'] for i in g['items']] for g in groups], [[1, 3, 4, 5], [2]])
-        body, audit = apply_reorganization(groups, '[{"id":1,"items":['
-            '{"section":"decisions","text":"Double curved selected"},'
-            '{"section":"actions","text":"Test strength"},'
-            '{"section":"open_issues","text":"Strength unresolved"}]}]')
+        body, audit = apply_reorganization(groups, '{"context":["Budget €12"],'
+            '"decisions":["Double curved selected"],"actions":["Test strength"],'
+            '"open_issues":["Strength unresolved"]}')
         self.assertIn('## Decisions\n- Double curved selected', body)
         self.assertIn('## Open Issues\n- Strength unresolved', body)
         self.assertIn('Budget €12', body)
@@ -195,13 +194,21 @@ class CompressionTest(unittest.TestCase):
         self.assertEqual(audit['before_count'], 5)
         self.assertEqual(audit['after_count'], 4)
 
-    def test_reorganization_keeps_duplicate_or_invalid_group_results(self):
+    def test_reorganization_rejects_old_group_schema_and_renders_once(self):
         groups = topic_groups(collect_items(dict(context='- Budget', decisions='- Rubber selected')), [])
         body, audit = apply_reorganization(groups,
-            '[{"id":1,"items":[]},{"id":1,"items":[]},{"id":2,"items":[{"section":[],"text":"x"}]}]')
+            '[{"id":1,"items":[{"section":"context","text":"Budget"},'
+            '{"section":"decisions","text":"Rubber selected"}]}]')
         self.assertIn('Budget', body)
-        self.assertIn('Rubber selected', body)
+        self.assertEqual(body.count('Rubber selected'), 1)
         self.assertTrue(all(not row['valid'] for row in audit['edits']))
+        self.assertEqual(audit['after_count'], 2)
+        body, audit = apply_reorganization(groups, '{"context":["Budget","Budget"],'
+            '"decisions":["Rubber selected"],"actions":[],"open_issues":[]}')
+        self.assertEqual(body.count('Budget'), 1)
+        self.assertEqual(body.count('Rubber selected'), 1)
+        self.assertEqual(audit['counts']['exact_duplicates_removed'], 1)
+        self.assertFalse(audit['counts']['fallback'])
 
     def test_reorganization_uses_one_final_agent_call(self):
         router = SimpleNamespace(encode=lambda _: (torch.ones(4, 1),
@@ -210,10 +217,8 @@ class CompressionTest(unittest.TestCase):
             tokenizer=None, model=None, torch=torch, progress=lambda _: None, _sync=lambda: None,
             _tensor=lambda x: x, context_limit=10000, semantic_router=router)
         answers = ['- Rubber material', '- Rubber selected', '- Test strength',
-                   '- Strength unresolved', '[{"id":1,"items":['
-                   '{"section":"decisions","text":"Rubber selected"},'
-                   '{"section":"actions","text":"Test strength"},'
-                   '{"section":"open_issues","text":"Strength unresolved"}]}]']
+                   '- Strength unresolved', '{"context":[],"decisions":["Rubber selected"],'
+                   '"actions":["Test strength"],"open_issues":["Strength unresolved"]}']
         outputs = [(answer, 5, False, {'answer_tokens': 4, 'terminal_tokens': 1})
                    for answer in answers]
         with patch.object(generation, 'select_cache', return_value=[]) as select, \
