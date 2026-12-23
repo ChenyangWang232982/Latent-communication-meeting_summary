@@ -120,7 +120,9 @@ def score_bertscore(pairs, device, model, layers):
 
 
 def score_qaeval(pairs, device, model_dir):
+    from unittest.mock import patch
     from qaeval import QAEval
+    from qaeval.generation.model import _QuestionGenerationModel
 
     model_dir = model_dir.resolve()
     generation = model_dir / 'generation' / 'model.tar.gz'
@@ -131,11 +133,25 @@ def score_qaeval(pairs, device, model_dir):
     # The official QG archive contains the legacy identifier "bart-large".
     # Transformers 3.0.2 recognizes a local directory with that name.
     previous_directory = Path.cwd()
+    original_load = _QuestionGenerationModel.load_state_dict
+    restored_bias = False
+
+    def load_qg_state(model, state_dict, *args, **kwargs):
+        nonlocal restored_bias
+        # Older QG archives omit this non-trainable, zero-initialized BART buffer.
+        # Restore only this field and keep the original strict checkpoint loading.
+        if 'bart.final_logits_bias' not in state_dict:
+            state_dict['bart.final_logits_bias'] = model.bart.final_logits_bias.new_zeros(
+                model.bart.final_logits_bias.shape)
+            restored_bias = True
+        return original_load(model, state_dict, *args, **kwargs)
+
     try:
         if (model_dir / 'bart-large').is_dir():
             os.chdir(model_dir)
-        scorer = QAEval(generation_model_path=str(generation), answering_model_dir=str(answering),
-                        cuda_device=cuda_device, use_lerc=False)
+        with patch.object(_QuestionGenerationModel, 'load_state_dict', load_qg_state):
+            scorer = QAEval(generation_model_path=str(generation), answering_model_dir=str(answering),
+                            cuda_device=cuda_device, use_lerc=False)
     finally:
         os.chdir(previous_directory)
     # One batch for each meeting shares the reference across all conditions.
@@ -157,6 +173,7 @@ def score_qaeval(pairs, device, model_dir):
                       allennlp=importlib.metadata.version('allennlp'),
                       spacy=importlib.metadata.version('spacy'),
                       generation_model=str(generation.resolve()), answering_model=str(answering.resolve()),
+                      restored_zero_final_logits_bias=restored_bias,
                       use_lerc=False, answer_selection='np-chunks',
                       note='Official QAEval implementation; EM/F1 in [0,1].')
 
