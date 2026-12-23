@@ -68,16 +68,26 @@ def edit_request(items, pairs):
     )
 
 
-def apply_edits(items, answer):
-    """Apply non-overlapping valid edits; otherwise preserve the original items."""
+def parse_array(answer):
     try:
         content = re.sub(r'^\s*```(?:json)?\s*|\s*```\s*$', '', answer.strip(), flags=re.IGNORECASE)
         edits = json.loads(content)
         if not isinstance(edits, list):
             raise ValueError('Expected JSON array')
-        error = None
+        return edits, None
     except (ValueError, TypeError) as exc:
-        edits, error = [], str(exc)
+        return [], str(exc)
+
+
+def render_summary(items):
+    return '\n\n'.join('## ' + heading + '\n' +
+                       '\n'.join('- ' + item['text'] for item in items if item['section'] == role)
+                       for role, heading in SECTION_HEADINGS.items())
+
+
+def apply_edits(items, answer):
+    """Apply non-overlapping valid edits; otherwise preserve the original items."""
+    edits, error = parse_array(answer)
     by_id = {item['id']: item for item in items}
     validated = []
     audit = []
@@ -115,9 +125,7 @@ def apply_edits(items, answer):
             body = by_id[first]['text'] if action == 'move' else edit['text'].strip()
             result[first] = dict(id=first, section=edit['section'], text=body)
     ordered = [result[i] for i in sorted(result)]
-    summary = '\n\n'.join('## ' + heading + '\n' +
-                            '\n'.join('- ' + item['text'] for item in ordered if item['section'] == role)
-                            for role, heading in SECTION_HEADINGS.items())
+    summary = render_summary(ordered)
     counts = dict(Counter(row['edit']['action'] for row in audit if row['valid']))
     return summary, dict(edits=audit, counts=counts, parse_error=error, raw_response=answer,
                          before_count=len(items), after_count=len(ordered), retained_items=ordered)

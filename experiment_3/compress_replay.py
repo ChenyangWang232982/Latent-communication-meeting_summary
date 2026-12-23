@@ -31,7 +31,8 @@ def replay(runner, case, dest, modes, threshold):
     results = {}
     for mode in modes:
         start = time.perf_counter()
-        role_mode = mode in ('roles', 'roles_review', 'roles_dedup')
+        structured_mode = mode in ('roles_dedup', 'roles_reorg')
+        role_mode = mode in ('roles', 'roles_review') or structured_mode
         if mode == 'original' or role_mode:
             payload, stats = json.dumps(reports, ensure_ascii=False), {}
         else:
@@ -47,7 +48,7 @@ def replay(runner, case, dest, modes, threshold):
             transcript_tokens=saved['transcript_tokens'], semantic_context=True,
             replay_payload=payload if not role_mode else None, grouped=mode == 'topics',
             replay_reports=reports if role_mode else None, review_open_issues=mode == 'roles_review',
-            dedup_threshold=threshold if mode == 'roles_dedup' else None,
+            dedup_threshold=threshold if structured_mode else None, reorganize_topics=mode == 'roles_reorg',
             on_generation=snapshot)
         (dest / f'{mode}.summary.txt').write_text(answer, encoding='utf-8')
         if role_mode:
@@ -61,9 +62,10 @@ def replay(runner, case, dest, modes, threshold):
                 stats['issue_review_counts'] = review['counts']
                 stats['issue_review_valid'] = (review['parse_error'] is None
                                                 and all(v['valid'] for v in review['verdicts']))
-            if mode == 'roles_dedup':
-                audit = detail['consolidation']['deduplication']
-                atomic_json(dest / f'{mode}.deduplication.json', audit)
+            if structured_mode:
+                operation = 'reorganization' if mode == 'roles_reorg' else 'deduplication'
+                audit = detail['consolidation'][operation]
+                atomic_json(dest / f'{mode}.{operation}.json', audit)
                 stats.update(dedup_counts=audit['counts'], dedup_before=audit['before_count'],
                     dedup_after=audit['after_count'], dedup_valid=audit['parse_error'] is None and
                     all(edit['valid'] for edit in audit['edits']),
@@ -73,7 +75,7 @@ def replay(runner, case, dest, modes, threshold):
         stats.update(stage)
         stats.update(
             final_answer_tokens=(len(runner.tokenizer.encode(answer, add_special_tokens=False))
-                                 if mode == 'roles_dedup' else stage['generation_counts']['answer_tokens']),
+                                 if structured_mode else stage['generation_counts']['answer_tokens']),
             final_stage_generated_answer_tokens=stage['generation_counts']['answer_tokens'],
             total_answer_tokens=sum(s['generation_counts']['answer_tokens'] for s in detail['stages'].values()),
             total_prompt_tokens=sum(s['prompt_tokens'] for s in detail['stages'].values()),
@@ -100,7 +102,7 @@ def run(args):
     config = ReceiverKVConfig(**manifest['config'])
     model, identity = replay_model_snapshot(config.model, runtime.get('model_revision'))
     config = replace(config, model=model, device=args.device,
-                     vector_routing=any(mode in ('topics', 'roles_dedup') for mode in args.modes),
+                     vector_routing=any(mode in ('topics', 'roles_dedup', 'roles_reorg') for mode in args.modes),
                      embedding_model=args.embedding_model or config.embedding_model)
     runner = ReceiverKVRunner(config, progress=lambda s: print(s, flush=True))
     out = args.output_dir / datetime.now().strftime('%Y%m%d_%H%M%S_%f')
@@ -121,8 +123,8 @@ def run(args):
     lines = [f'Completed: {len(pairs)}/{len(cases)}. Saved specialists reused. ROUGE measures reference similarity.',
              'prompt_tokens, source_kv_positions, output_tokens and seconds refer to final synthesis. '
              'Total columns include all replay generation stages; shared source prefill is excluded. '
-             'For roles_dedup, final_answer_tokens counts rendered summary tokens and output_tokens counts '
-             'the generated edit plan plus reasoning.']
+             'For roles_dedup and roles_reorg, final_answer_tokens counts rendered summary tokens and '
+             'output_tokens counts the generated structured answer plus reasoning.']
     if pairs:
         keys = ['prompt_tokens', 'source_kv_positions', 'output_tokens', 'final_answer_tokens', 'final_stage_generated_answer_tokens',
                 'total_answer_tokens', 'preparation_seconds', 'seconds',
@@ -144,7 +146,7 @@ if __name__ == '__main__':
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/compression_replay'))
     parser.add_argument('--sample-id')
     parser.add_argument('--num-samples', type=int, default=3, help='0 for all')
-    parser.add_argument('--modes', nargs='+', choices=['original', 'compact', 'topics', 'roles', 'roles_review', 'roles_dedup'],
+    parser.add_argument('--modes', nargs='+', choices=['original', 'compact', 'topics', 'roles', 'roles_review', 'roles_dedup', 'roles_reorg'],
                         default=['original', 'compact', 'topics'])
     parser.add_argument('--threshold', type=float, default=0.75)
     parser.add_argument('--embedding-model')

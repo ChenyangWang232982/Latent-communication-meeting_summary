@@ -9,6 +9,7 @@ from experiment_3.components.compression import render
 from chunk_specialist_workflow.components.consolidation import organize_reports
 from chunk_specialist_workflow.components.issue_review import apply_review, issue_items
 from chunk_specialist_workflow.components.deduplication import apply_edits, candidate_pairs, collect_items
+from chunk_specialist_workflow.components.reorganization import apply_reorganization, topic_groups
 
 
 class CompressionTest(unittest.TestCase):
@@ -176,3 +177,55 @@ class CompressionTest(unittest.TestCase):
         self.assertNotIn('Rubber material', answer)
         self.assertIn('Rubber selected', answer)
         self.assertEqual(detail['consolidation']['deduplication']['after_count'], 3)
+
+    def test_topic_groups_are_disjoint_and_can_preserve_multiple_sections(self):
+        items = collect_items(dict(context='- Double curved discussed\n- Budget €12',
+            decisions='- Double curved selected', actions='- Test strength',
+            open_issues='- Shape and strength unresolved'))
+        groups = topic_groups(items, [{'ids': [1, 3]}, {'ids': [3, 5]}, {'ids': [4, 5]}])
+        self.assertEqual([[i['id'] for i in g['items']] for g in groups], [[1, 3, 4, 5], [2]])
+        body, audit = apply_reorganization(groups, '[{"id":1,"items":['
+            '{"section":"decisions","text":"Double curved selected"},'
+            '{"section":"actions","text":"Test strength"},'
+            '{"section":"open_issues","text":"Strength unresolved"}]}]')
+        self.assertIn('## Decisions\n- Double curved selected', body)
+        self.assertIn('## Open Issues\n- Strength unresolved', body)
+        self.assertIn('Budget €12', body)
+        self.assertNotIn('Double curved discussed', body)
+        self.assertEqual(audit['before_count'], 5)
+        self.assertEqual(audit['after_count'], 4)
+
+    def test_reorganization_keeps_duplicate_or_invalid_group_results(self):
+        groups = topic_groups(collect_items(dict(context='- Budget', decisions='- Rubber selected')), [])
+        body, audit = apply_reorganization(groups,
+            '[{"id":1,"items":[]},{"id":1,"items":[]},{"id":2,"items":[{"section":[],"text":"x"}]}]')
+        self.assertIn('Budget', body)
+        self.assertIn('Rubber selected', body)
+        self.assertTrue(all(not row['valid'] for row in audit['edits']))
+
+    def test_reorganization_uses_one_final_agent_call(self):
+        router = SimpleNamespace(encode=lambda _: (torch.ones(4, 1),
+                                                     {'embedding_input_tokens': 10}))
+        runner = SimpleNamespace(config=ReceiverKVConfig(summary_thinking=False),
+            tokenizer=None, model=None, torch=torch, progress=lambda _: None, _sync=lambda: None,
+            _tensor=lambda x: x, context_limit=10000, semantic_router=router)
+        answers = ['- Rubber material', '- Rubber selected', '- Test strength',
+                   '- Strength unresolved', '[{"id":1,"items":['
+                   '{"section":"decisions","text":"Rubber selected"},'
+                   '{"section":"actions","text":"Test strength"},'
+                   '{"section":"open_issues","text":"Strength unresolved"}]}]']
+        outputs = [(answer, 5, False, {'answer_tokens': 4, 'terminal_tokens': 1})
+                   for answer in answers]
+        with patch.object(generation, 'select_cache', return_value=[]) as select, \
+             patch.object(generation, 'suffix', return_value=[4]) as suffix, \
+             patch.object(generation, 'generate', side_effect=outputs) as decode:
+            answer, detail = generation.run_specialists(
+                runner, 'source', [0, 1, 2], [], [0, 2], 'cache', [],
+                transcript_tokens=3, semantic_context=True, replay_reports=self.reports,
+                dedup_threshold=.75, reorganize_topics=True)
+        self.assertEqual(decode.call_count, 5)
+        self.assertEqual(select.call_count, 5)
+        self.assertIn('BEGIN GROUPS', suffix.call_args.args[3])
+        self.assertNotIn('Rubber material', answer)
+        self.assertIn('Rubber selected', answer)
+        self.assertEqual(detail['consolidation']['reorganization']['after_count'], 3)
