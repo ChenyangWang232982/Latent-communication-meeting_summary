@@ -34,6 +34,15 @@ class ChunkSpecialistTest(unittest.TestCase):
         self.assertEqual(generate.call_count, 3)
         self.assertEqual(answer, 'Final prose.')
         self.assertEqual(result['global_knowledge'], 'Shape alternatives are mutually exclusive.')
+        with patch(target+'suffix', return_value=[9]) as suffix, \
+             patch(target+'generate', side_effect=outputs), \
+             patch(target+'select_cache', return_value=[]):
+            run_specialists(runner, 'source', [0, 1, 2], [0], [0, 2],
+                object(), [], transcript_tokens=3, windows=windows, semantic_context=True,
+                narrative_summary=True, global_knowledge=True, knowledge_for_specialists=False)
+        requests = [call.args[3] for call in suffix.call_args_list]
+        self.assertNotIn('Shape alternatives are mutually exclusive.', requests[1])
+        self.assertIn('Shape alternatives are mutually exclusive.', requests[2])
 
     def test_narrative_specialists_and_final_use_chronological_prose(self):
         import torch

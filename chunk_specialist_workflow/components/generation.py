@@ -27,7 +27,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
                     semantic_context=False, replay_reports=None, incremental=False, on_state=None,
                     state_target_tokens=800, incremental_batch_size=3, narrative_summary=None,
-                    final_evidence_budget=None, global_knowledge=False):
+                    final_evidence_budget=None, global_knowledge=False, knowledge_for_specialists=True):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -117,7 +117,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 'the evidence supports that change. Do not treat an earlier primary window as the latest '
                 'source position when it includes later supplementary evidence. '
                 'Report consequential revisions with their source order when clear.')
-        if knowledge is not None:
+        if knowledge is not None and knowledge_for_specialists:
             request += knowledge_context(knowledge)
         answer = decode(stage, request, window['positions'], runner.config.seed+index,
                         runner.config.specialist_temperature, runner.config.specialist_top_p,

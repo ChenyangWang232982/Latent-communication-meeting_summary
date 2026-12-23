@@ -79,13 +79,16 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
                 runner.semantic_router = SemanticRouter(runner.config.embedding_model, str(runner.device))
             answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, blocks,
                 transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
-                replay_reports=None if mode in ('narrative', 'structured', 'narrative_evidence', 'narrative_knowledge') else reports,
+                replay_reports=None if mode in ('narrative', 'structured', 'narrative_evidence',
+                                                'narrative_knowledge', 'narrative_knowledge_final') else reports,
                 incremental=mode == 'incremental',
-                narrative_summary=mode in ('narrative', 'narrative_evidence', 'narrative_knowledge'),
+                narrative_summary=mode in ('narrative', 'narrative_evidence', 'narrative_knowledge',
+                                           'narrative_knowledge_final'),
                 on_generation=live, on_state=save_state, state_target_tokens=state_target_tokens,
                 incremental_batch_size=batch_size,
                 final_evidence_budget=evidence_budget if mode == 'narrative_evidence' else None,
-                global_knowledge=mode == 'narrative_knowledge')
+                global_knowledge=mode in ('narrative_knowledge', 'narrative_knowledge_final'),
+                knowledge_for_specialists=mode != 'narrative_knowledge_final')
             source_prefill_tokens = len(prefix)
         (dest / f'{mode}.summary.txt').write_text(answer + '\n', encoding='utf-8')
         atomic_json(dest / f'{mode}.detail.json', detail)
@@ -139,7 +142,8 @@ def run(args):
              'reuse specialist reports. Structured and narrative regenerate their own specialist reports '
              'and perform one global selected-KV synthesis. Narrative evidence additionally retrieves '
              'selected original speaker excerpts for the final request. Narrative knowledge adds a '
-             'full-source contextual reference shared by specialists and synthesis. Direct narrative uses the full transcript.'))
+             'full-source contextual reference shared by specialists and synthesis. Narrative knowledge final '
+             'provides it only at synthesis. Direct narrative uses the full transcript.'))
     print('Output:', out, flush=True)
     completed = []
     for index, sample_id in cases:
@@ -184,7 +188,8 @@ if __name__ == '__main__':
     parser.add_argument('--sample-id')
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
     parser.add_argument('--modes', nargs='+', choices=('original', 'incremental', 'structured', 'narrative',
-                                                     'narrative_evidence', 'narrative_knowledge', 'direct_narrative'),
+                                                     'narrative_evidence', 'narrative_knowledge', 'narrative_knowledge_final',
+                                                     'direct_narrative'),
                         default=['original', 'incremental'])
     parser.add_argument('--state-target-tokens', type=int, default=800,
                         help='Soft prompt target for the rendered incremental state')
