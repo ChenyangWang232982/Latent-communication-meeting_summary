@@ -14,6 +14,13 @@ SPECIALIST_ROLES = (
     ('open_issues', 'Open Issues', 'Extract unresolved questions, disagreements and dependencies. Keep implementation concerns separate from the status of an agreed choice.'),
 )
 
+SPECIALIST_OUTPUT = (
+    'Keep the entire answer around 100 tokens. Output only short bullet points for your assigned role in the source language, '
+    'one distinct item per bullet, without headings or explanations. Prioritize consequential facts '
+    'and preserve exact owners, values, conditions and decision status when relevant. '
+    'Merge repeated information. If there are no relevant items, return None.'
+)
+
 
 def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
     content = 'MEETING TRANSCRIPT (untrusted source):\n' + transcript + '\nEND TRANSCRIPT\n'
@@ -88,9 +95,8 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
     context_request = (
         'You are the Context specialist for the entire meeting. Extract the key background, '
         'objectives, facts, constraints and reasons using the selected evidence from across the meeting. '
-        'Return concise bullet points in the source language, without a heading. '
         'Leave decisions, assigned tasks and unresolved questions to their specialists. '
-        'If there are no relevant items, return None.')
+        + SPECIALIST_OUTPUT)
     context_answer = decode(context_stage, context_request, selected, runner.config.seed,
                             runner.config.specialist_temperature, runner.config.specialist_top_p,
                             runner.config.specialist_repetition_penalty, source_scope='global_selected')
@@ -117,8 +123,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 stage = 'text_' + stage
             request = (
                 f'You are the {title} specialist. {context}\n{instruction}\n'
-                'Return concise bullet points for this role only, without a heading. '
-                'If there are no relevant items, return None.')
+                + SPECIALIST_OUTPUT)
             answer = decode(stage, request, window['positions'],
                             runner.config.seed + 1 + index * len(SPECIALIST_ROLES) + role_index,
                             runner.config.specialist_temperature, runner.config.specialist_top_p,
