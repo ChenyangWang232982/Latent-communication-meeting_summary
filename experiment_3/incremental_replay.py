@@ -43,13 +43,11 @@ def replay(runner, case, dest, modes):
             (dest / f'{mode}.{event["stage"]}.partial.txt').write_text(event['text'], encoding='utf-8')
 
         def save_state(snapshot):
-            name = f'{mode}.window_{snapshot["window"]:03d}.state.json'
-            atomic_json(dest / name, snapshot)
+            atomic_json(dest / f'window_{snapshot["window"]:03d}.state.json', snapshot)
 
         answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, [],
             transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
-            replay_reports=reports, incremental=mode in ('incremental', 'incremental_delta'),
-            delta_updates=mode == 'incremental_delta',
+            replay_reports=reports, incremental=mode == 'incremental',
             on_generation=live, on_state=save_state)
         (dest / f'{mode}.summary.txt').write_text(answer + '\n', encoding='utf-8')
         atomic_json(dest / f'{mode}.detail.json', detail)
@@ -125,7 +123,7 @@ if __name__ == '__main__':
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/incremental_replay'))
     parser.add_argument('--sample-id')
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
-    parser.add_argument('--modes', nargs='+', choices=('original', 'incremental', 'incremental_delta'),
-                        default=['original', 'incremental_delta'])
+    parser.add_argument('--modes', nargs='+', choices=('original', 'incremental'),
+                        default=['original', 'incremental'])
     parser.add_argument('--device', default='cuda')
     run(parser.parse_args())

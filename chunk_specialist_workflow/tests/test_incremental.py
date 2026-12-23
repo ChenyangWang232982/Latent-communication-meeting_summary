@@ -6,7 +6,7 @@ from unittest.mock import patch
 import torch
 
 from chunk_specialist_workflow.components import generation
-from chunk_specialist_workflow.components.incremental import apply_delta, empty_state, parse_state, render_state
+from chunk_specialist_workflow.components.incremental import empty_state, parse_state, render_state
 from receiver_kv_workflow.engine import ReceiverKVConfig
 
 
@@ -43,6 +43,10 @@ class IncrementalTest(unittest.TestCase):
         self.assertNotIn('Later double curved decision', first)
         self.assertIn('Single curved proposed', second)
         self.assertIn('Later double curved decision', second)
+        self.assertLess(second.index('Later double curved decision'), second.index('Single curved proposed'))
+        self.assertIn('Preserve valid information', second)
+        self.assertIn('Process outdated information', second)
+        self.assertIn('Return the complete updated state', second)
         self.assertIn('Double curved agreed tentatively', answer)
         self.assertNotIn('Single curved proposed', answer)
         self.assertEqual(len(detail['state_history']), 2)
@@ -68,53 +72,6 @@ class IncrementalTest(unittest.TestCase):
         parsed = parse_state(json.dumps(state), {0, 1})
         self.assertEqual(parsed['actions'], [dict(text='Test strength', windows=[0, 1])])
         self.assertEqual(render_state(parsed).count('Test strength'), 1)
-
-    def test_delta_preserves_unmentioned_facts_and_assigns_stable_ids(self):
-        state, next_id, _ = apply_delta(empty_state(), json.dumps(dict(
-            add=[dict(section='decisions', text='Conventional batteries selected'),
-                 dict(section='decisions', text='Single curved proposed')], update=[], remove=[])), 0, 1)
-        updated, next_id, audit = apply_delta(state, json.dumps(dict(add=[],
-            update=[dict(id=2, section='decisions', text='Double curved agreed tentatively')],
-            remove=[])), 1, next_id)
-        self.assertEqual(updated['decisions'][0], state['decisions'][0])
-        self.assertEqual(updated['decisions'][1]['id'], 2)
-        self.assertEqual(updated['decisions'][1]['windows'], [0, 1])
-        self.assertEqual(audit['counts'], {'update': 1})
-        self.assertEqual(next_id, 3)
-
-    def test_delta_ignores_conflicts_and_removes_only_explicit_items(self):
-        state, next_id, _ = apply_delta(empty_state(), json.dumps(dict(
-            add=[dict(section='decisions', text='Material selected'),
-                 dict(section='open_issues', text='Material uncertain')], update=[], remove=[])), 0, 1)
-        new, _, audit = apply_delta(state, json.dumps(dict(add=[],
-            update=[dict(id=1, section='decisions', text='Updated material')],
-            remove=[dict(id=1, reason='conflicting operation'),
-                    dict(id=2, reason='explicit decision resolves issue')])), 1, next_id)
-        self.assertEqual(new['decisions'], state['decisions'])
-        self.assertEqual(new['open_issues'], [])
-        self.assertEqual(audit['counts'], {'remove': 1})
-
-    def test_delta_replay_retains_prior_information_when_new_report_omits_it(self):
-        responses = [
-            json.dumps(dict(add=[dict(section='decisions', text='Batteries selected'),
-                dict(section='decisions', text='Single curved proposed')], update=[], remove=[])),
-            json.dumps(dict(add=[], update=[dict(id=2, section='decisions', text='Double curved agreed')],
-                            remove=[]))
-        ]
-        with patch.object(generation, 'select_cache', return_value=[]) as select, \
-             patch.object(generation, 'suffix', return_value=[9]) as suffix, \
-             patch.object(generation, 'generate', side_effect=[
-                 (response, 5, False, {'answer_tokens': 4}) for response in responses]) as decode:
-            answer, detail = generation.run_specialists(self.runner, 'source', [0, 1, 2], [0],
-                [0, 1, 2], 'cache', [], transcript_tokens=3, semantic_context=True, windows=self.windows,
-                replay_reports=self.reports, incremental=True, delta_updates=True)
-        self.assertEqual(decode.call_count, 2)
-        self.assertEqual(select.call_count, 2)
-        self.assertIn('persistent memory', suffix.call_args.args[3])
-        self.assertIn('Double curved agreed', answer)
-        self.assertIn('Batteries selected', answer)
-        self.assertNotIn('Single curved proposed', answer)
-        self.assertEqual(detail['state_history'][1]['changes']['counts'], {'update': 1})
 
 
 if __name__ == '__main__':
