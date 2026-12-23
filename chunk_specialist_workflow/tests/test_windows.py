@@ -26,6 +26,8 @@ class ChunkSpecialistTest(unittest.TestCase):
                 object(), [], transcript_tokens=2048, windows=windows, semantic_context=True)
         requests = [call.args[3] for call in suffix.call_args_list]
         self.assertIn('one concise paragraph', requests[0])
+        self.assertIn('interim agreements and revised choices', requests[0])
+        self.assertIn('same object and property', requests[0])
         self.assertNotIn('under Context, Decisions, Actions', requests[0])
         self.assertIn('window 1 of 2', requests[0])
         self.assertIn('window 2 of 2', requests[1])

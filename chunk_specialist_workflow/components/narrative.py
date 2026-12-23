@@ -6,6 +6,12 @@ from .final_evidence import evidence_line
 LOCAL_REQUEST = (
     'Summarize the main discussion in this window as one concise paragraph in the source language. '
     'Follow the original order of the discussion and connect related events. '
+    'Prioritize explicit conclusions, interim agreements and revised choices in the source, '
+    'including summaries by participants of what the group has decided so far. '
+    'When alternatives concern the same object and property, identify the specific selected '
+    'alternative and whether it is provisional or confirmed. Preserve an explicit choice even '
+    'when its implementation, cost or feasibility is still being discussed. '
+    'Do not replace a specific decision with a vague statement that options were discussed. '
     'Preserve important proposals, changes, outcomes, explicit commitments and constraints, '
     'including names, quantities and deadlines when they matter. Distinguish proposals and '
     'provisional preferences from agreed decisions. Integrate repeated information. '
