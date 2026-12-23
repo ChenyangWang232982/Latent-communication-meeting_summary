@@ -47,3 +47,21 @@ class FinalEvidenceTest(unittest.TestCase):
         self.assertNotIn('SOURCE EVIDENCE', suffix.call_args_list[0].args[3])
         self.assertIn('Manager: Double curved agreed.', suffix.call_args.args[3])
         self.assertEqual(detail['final_evidence'], evidence)
+
+    def test_primary_window_reservation_prevents_early_matches_consuming_budget(self):
+        texts = ['Designer: Early proposal.', 'Designer: Another early proposal.',
+                 'Manager: Later decision.']
+        tokenizer = SimpleNamespace(decode=lambda ids, **_: ' '.join(texts[i] for i in ids),
+                                    encode=lambda text, **_: text.split())
+        vectors = [torch.tensor([[1., 0.], [1., 0.], [.7, .7]]),
+                   torch.tensor([[1., 0.], [1., 0.]])]
+        router = SimpleNamespace(encode=lambda _: (vectors.pop(0), {'embedding_input_tokens': 10}))
+        reports = [
+            dict(window=0, report='Early proposal.', primary_block_ids=[0, 1]),
+            dict(window=1, report='Later decision.', primary_block_ids=[2]),
+        ]
+        result = retrieve_evidence(tokenizer, router, [0, 1, 2], [[0], [1], [2]],
+                                   [0, 1, 2], reports, budget=30)
+        self.assertIn(2, [row['block_id'] for row in result['evidence']])
+        self.assertEqual(result['primary_windows_covered'], [0, 1])
+        self.assertLessEqual(result['text_tokens'], 30)

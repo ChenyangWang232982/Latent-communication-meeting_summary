@@ -1,5 +1,6 @@
 """Chronological prose prompts for the narrative summary experiment."""
 import json
+from .final_evidence import evidence_line
 
 
 LOCAL_REQUEST = (
@@ -48,7 +49,7 @@ def summary_request(reports, evidence=None):
             'competing options and the supported outcome. Preserve uncertainty when the evidence '
             'does not establish a final decision. Retrieved excerpts are supplementary evidence. '
             '\nBEGIN CHRONOLOGICAL SOURCE EVIDENCE\n' +
-            '\n'.join(f'Block {row["block_id"]}: {row["text"]}' for row in evidence) +
+            '\n'.join(evidence_line(row) for row in evidence) +
             '\nEND CHRONOLOGICAL SOURCE EVIDENCE'
         )
     return request
