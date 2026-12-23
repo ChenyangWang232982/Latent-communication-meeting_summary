@@ -6,6 +6,7 @@ import hashlib
 import importlib.metadata
 import json
 import math
+import os
 from itertools import groupby
 from pathlib import Path
 from statistics import mean
@@ -121,13 +122,22 @@ def score_bertscore(pairs, device, model, layers):
 def score_qaeval(pairs, device, model_dir):
     from qaeval import QAEval
 
+    model_dir = model_dir.resolve()
     generation = model_dir / 'generation' / 'model.tar.gz'
     answering = model_dir / 'answering' / 'model'
     if not generation.is_file() or not answering.is_dir():
         raise ValueError(f'QAEval model files missing under {model_dir}. See meeting_evaluation/README.md.')
     cuda_device = -1 if device == 'cpu' else int(device.partition(':')[2] or 0)
-    scorer = QAEval(generation_model_path=str(generation), answering_model_dir=str(answering),
-                    cuda_device=cuda_device, use_lerc=False)
+    # The official QG archive contains the legacy identifier "bart-large".
+    # Transformers 3.0.2 recognizes a local directory with that name.
+    previous_directory = Path.cwd()
+    try:
+        if (model_dir / 'bart-large').is_dir():
+            os.chdir(model_dir)
+        scorer = QAEval(generation_model_path=str(generation), answering_model_dir=str(answering),
+                        cuda_device=cuda_device, use_lerc=False)
+    finally:
+        os.chdir(previous_directory)
     # One batch for each meeting shares the reference across all conditions.
     rows = []
     for _, meeting in groupby(pairs, key=lambda pair: pair[0]['id']):
@@ -142,6 +152,10 @@ def score_qaeval(pairs, device, model_dir):
             rows.append(dict(qaeval_em=float(result['em']), qaeval_f1=float(result['f1']), qa_pairs=qa_pairs))
         print(f'QAEval {record["id"]}: {len(answers)} summaries scored', flush=True)
     return rows, dict(device=device, qaeval=importlib.metadata.version('qaeval'),
+                      transformers=importlib.metadata.version('transformers'),
+                      tokenizers=importlib.metadata.version('tokenizers'),
+                      allennlp=importlib.metadata.version('allennlp'),
+                      spacy=importlib.metadata.version('spacy'),
                       generation_model=str(generation.resolve()), answering_model=str(answering.resolve()),
                       use_lerc=False, answer_selection='np-chunks',
                       note='Official QAEval implementation; EM/F1 in [0,1].')

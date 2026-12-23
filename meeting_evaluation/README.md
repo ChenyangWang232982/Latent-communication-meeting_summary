@@ -85,10 +85,17 @@ python -m meeting_evaluation.quality prepare-experiments \
 
 ```bash
 conda create -n meeting-qaeval python=3.8 pip -y
-conda run -n meeting-qaeval python -m pip install 'pip<24.1' 'setuptools<70' 'numpy==1.23.5' 'protobuf<4'
-conda run -n meeting-qaeval python -m pip install 'torch==1.6.0+cpu' -f https://download.pytorch.org/whl/torch_stable.html
+conda run -n meeting-qaeval python -m pip install 'pip<24.1' 'setuptools<70' wheel 'numpy==1.23.5' 'protobuf<4'
+conda run --no-capture-output -n meeting-qaeval python -m pip install \
+  --index-url https://pypi.org/simple \
+  'https://download.pytorch.org/whl/cpu/torch-1.6.0%2Bcpu-cp38-cp38-linux_x86_64.whl'
+conda run -n meeting-qaeval python -m pip install --only-binary=:all: \
+  --index-url https://pypi.org/simple \
+  'spacy==2.2.4' 'thinc==7.4.0' 'murmurhash==1.0.9' \
+  'cymem==2.0.7' 'preshed==3.0.8' 'blis==0.4.1' 'srsly==1.0.5'
 conda run -n meeting-qaeval python -m pip install qaeval==0.1.0
-conda run -n meeting-qaeval python -m pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-2.2.5/en_core_web_sm-2.2.5.tar.gz
+conda run -n meeting-qaeval python -m pip install --no-deps --no-build-isolation https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-2.2.5/en_core_web_sm-2.2.5.tar.gz
+conda run -n meeting-qaeval python -c "import qaeval, spacy; print(spacy.__version__); print(spacy.load('en_core_web_sm')('A meeting example.'))"
 
 # 官方 QG 和 QA 模型，共约 2.75 GB。路径与官方 SacreROUGE 下载器一致。
 mkdir -p models/qaeval/generation models/qaeval/answering
@@ -98,8 +105,36 @@ curl -fL --retry 3 -o models/qaeval/answering/qa-model.zip \
   https://cogcomp.seas.upenn.edu/models/qaeval-experiments/qa-model.zip
 python -m zipfile -e models/qaeval/answering/qa-model.zip models/qaeval/answering/model
 
+# The QG archive refers to the legacy name bart-large. Download the corresponding
+# official backbone with the main (modern) Hugging Face environment before scoring.
+python - <<'PY'
+from huggingface_hub import snapshot_download
+snapshot_download(
+    repo_id='facebook/bart-large',
+    revision='cb48c1365bd826bd521f650dc2e0940aee54720c',
+    allow_patterns=['config.json', 'pytorch_model.bin', 'vocab.json', 'merges.txt', 'tokenizer_config.json'],
+    local_dir='models/qaeval/bart-large',
+)
+PY
+
 conda run --no-capture-output -n meeting-qaeval python -m meeting_evaluation.quality score \
   --eval-dir "$EVAL_DIR" --metric qaeval --device cpu
+```
+
+若 spaCy 已经安装成功，但 QAEval 安装因 `transformers==3.0.2` 要求的 `tokenizers==0.8.1.rc1` 无法从 PyPI 获取而失败，可使用同一发行系列的稳定版 `tokenizers==0.8.1`，其余核心模型软件版本仍沿用官方配置。该兼容方案与原始软件环境有版本差异，需通过实际评分验证，并在报告中记录。
+
+```bash
+conda run -n meeting-qaeval python -m pip install \
+  --index-url https://pypi.org/simple \
+  'tokenizers==0.8.1' 'filelock==3.0.12' 'sentencepiece==0.1.99' \
+  'sacremoses==0.0.53' 'regex==2023.10.3' packaging \
+  'overrides==3.1.0' 'nltk==3.8.1' 'tensorboardX==2.6.2.2' \
+  'protobuf==3.20.3' 'boto3==1.34.162' 'h5py==3.10.0' \
+  'scikit-learn==1.3.2' 'scipy==1.10.1' 'pytest==7.4.4' \
+  'jsonpickle==2.2.0' 'jsonnet==0.22.0' 'click==7.1.2' 'edlib==1.3.9.post1'
+conda run -n meeting-qaeval python -m pip install --no-deps \
+  'transformers==3.0.2' 'allennlp==1.1.0' 'qaeval==0.1.0'
+conda run -n meeting-qaeval python -c "import torch, tokenizers, transformers, qaeval, spacy; print(torch.__version__, tokenizers.__version__, transformers.__version__, spacy.__version__); print(spacy.load('en_core_web_sm')('A meeting example.'))"
 ```
 
 评分使用官方预训练模型与 noun phrase answer selection。每个会议的候选摘要共享同一个参考摘要，在同一次 `score_batch` 内计算；每个问题、参考答案、模型回答随 `qaeval.json` 保存供核对。报告官方 EM/F1（0–1）。参考：[QAEval 官方实现](https://github.com/danieldeutsch/qaeval)、[官方模型下载器](https://github.com/danieldeutsch/sacrerouge/blob/master/sacrerouge/metrics/qaeval.py)。
