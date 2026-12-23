@@ -35,7 +35,8 @@ class IncrementalTest(unittest.TestCase):
              patch.object(generation, 'generate', side_effect=responses) as decode:
             answer, detail = generation.run_specialists(self.runner, 'source', [0, 1, 2], [0],
                 [0, 1, 2], 'cache', [], transcript_tokens=3, semantic_context=True, windows=self.windows,
-                replay_reports=self.reports, incremental=True, on_state=snapshots.append)
+                replay_reports=self.reports, incremental=True, on_state=snapshots.append,
+                incremental_batch_size=1)
         self.assertEqual(decode.call_count, 2)
         self.assertEqual([call.args[1] for call in select.call_args_list], [[0, 1], [0, 2]])
         first, second = [call.args[3] for call in suffix.call_args_list]
@@ -47,10 +48,36 @@ class IncrementalTest(unittest.TestCase):
         self.assertIn('Preserve valid information', second)
         self.assertIn('Process outdated information', second)
         self.assertIn('Return the complete updated state', second)
+        self.assertIn('800 tokens of bullet text', second)
+        self.assertIn('genuinely new', second)
         self.assertIn('Double curved agreed tentatively', answer)
         self.assertNotIn('Single curved proposed', answer)
         self.assertEqual(len(detail['state_history']), 2)
         self.assertEqual(snapshots, detail['state_history'])
+
+    def test_batch_merges_kv_positions_and_updates_for_final_partial_batch(self):
+        windows = [dict(positions=[0, i+1, 7]) for i in range(5)]
+        reports = [dict(window=i, report=f'Local report {i}', primary_block_ids=[i],
+                        supplement_block_ids=[7]) for i in range(5)]
+        responses = [(self.state('Earlier decision', 2), 5, False, {'answer_tokens': 4}),
+                     (self.state('Latest decision', 4), 5, False, {'answer_tokens': 4})]
+        with patch.object(generation, 'select_cache', return_value=[]) as select, \
+             patch.object(generation, 'suffix', return_value=[9]) as suffix, \
+             patch.object(generation, 'generate', side_effect=responses) as decode:
+            answer, detail = generation.run_specialists(self.runner, 'source', list(range(8)), [0],
+                list(range(8)), 'cache', [], transcript_tokens=8, semantic_context=True, windows=windows,
+                replay_reports=reports, incremental=True, incremental_batch_size=3)
+        self.assertEqual(decode.call_count, 2)
+        self.assertEqual([call.args[1] for call in select.call_args_list],
+                         [[0, 1, 2, 3, 7], [0, 4, 5, 7]])
+        first, second = [call.args[3] for call in suffix.call_args_list]
+        self.assertIn('Local report 2', first)
+        self.assertNotIn('Local report 3', first)
+        self.assertIn('Local report 3', second)
+        self.assertIn('Local report 4', second)
+        self.assertIn('Earlier decision', second)
+        self.assertIn('Latest decision', answer)
+        self.assertEqual([snapshot['windows'] for snapshot in detail['state_history']], [[0, 1, 2], [3, 4]])
 
     def test_saved_reports_can_replay_original_single_summary(self):
         with patch.object(generation, 'select_cache', return_value=[]) as select, \

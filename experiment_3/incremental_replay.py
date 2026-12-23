@@ -9,6 +9,7 @@ from pathlib import Path
 from statistics import mean
 
 from chunk_specialist_workflow.components.generation import run_specialists
+from chunk_specialist_workflow.components.incremental import render_state
 from experiment_1.components.storage import atomic_json
 from meeting_evaluation.metrics import reference_metrics
 from receiver_kv_workflow.cache import forward_tokens
@@ -17,7 +18,7 @@ from receiver_kv_workflow.prompts import prompt_parts
 from .random_control import read, replay_model_snapshot
 
 
-def replay(runner, case, dest, modes):
+def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3):
     source = read(case / 'source.json')
     saved = read(case / 'semantic.specialists.json')
     selection = read(case / 'selection.json')
@@ -43,12 +44,18 @@ def replay(runner, case, dest, modes):
             (dest / f'{mode}.{event["stage"]}.partial.txt').write_text(event['text'], encoding='utf-8')
 
         def save_state(snapshot):
-            atomic_json(dest / f'window_{snapshot["window"]:03d}.state.json', snapshot)
+            state = snapshot['state']
+            item_count = sum(len(items) for items in state.values())
+            text_tokens = len(runner.tokenizer.encode(render_state(state), add_special_tokens=False))
+            atomic_json(dest / f'window_{snapshot["window"]:03d}.state.json',
+                        dict(snapshot, item_count=item_count, text_tokens=text_tokens))
+            runner.progress(f'State size: {item_count} items, {text_tokens} rendered tokens')
 
         answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, [],
             transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
             replay_reports=reports, incremental=mode == 'incremental',
-            on_generation=live, on_state=save_state)
+            on_generation=live, on_state=save_state, state_target_tokens=state_target_tokens,
+            incremental_batch_size=batch_size)
         (dest / f'{mode}.summary.txt').write_text(answer + '\n', encoding='utf-8')
         atomic_json(dest / f'{mode}.detail.json', detail)
         stages = list(detail['stages'].values())
@@ -82,8 +89,9 @@ def run(args):
     out.mkdir(parents=True)
     atomic_json(out / 'manifest.json', dict(source_run=str(root), cases=cases, model=identity,
         modes=args.modes, incremental_evidence='saved semantic window positions',
+        state_target_tokens=args.state_target_tokens, batch_size=args.batch_size,
         note='Same specialists and source prefill; incremental state updates use the corresponding '
-             'window KV and one local report, then render the last state. Original uses global selected KV.'))
+             'union of current batch window KV and reports, then render the last state. Original uses global selected KV.'))
     print('Output:', out, flush=True)
     completed = []
     for index, sample_id in cases:
@@ -91,7 +99,8 @@ def run(args):
         dest.mkdir()
         try:
             with runner.torch.inference_mode():
-                completed.append(replay(runner, root / dest.name, dest, args.modes))
+                completed.append(replay(runner, root / dest.name, dest, args.modes,
+                                        args.state_target_tokens, args.batch_size))
         except Exception as exc:
             atomic_json(dest / 'failure.json', dict(error_type=type(exc).__name__, error=str(exc)))
             print(f'{sample_id}: {exc}', flush=True)
@@ -125,5 +134,8 @@ if __name__ == '__main__':
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
     parser.add_argument('--modes', nargs='+', choices=('original', 'incremental'),
                         default=['original', 'incremental'])
+    parser.add_argument('--state-target-tokens', type=int, default=800,
+                        help='Soft prompt target for the rendered incremental state')
+    parser.add_argument('--batch-size', type=int, default=3, help='Number of windows per state update')
     parser.add_argument('--device', default='cuda')
     run(parser.parse_args())

@@ -24,42 +24,45 @@ def ranges(ids):
     return ','.join(pieces)
 
 
-def update_request(state, report, history, total):
-    window = report['window']
+def update_request(state, batch, history, total, target_tokens=800):
+    first, last = batch[0]['window'] + 1, batch[-1]['window'] + 1
     provenance = [
         dict(window=r['window'], primary=ranges(r.get('primary_block_ids', [])),
              supplementary=ranges(r.get('supplement_block_ids', [])))
         for r in history
     ]
     return (
-        f'Incrementally update the meeting state using window {window + 1} of {total}. '
-        'The supplied source KV belongs to the current window and its related supplementary blocks. '
-        'Read the previous state and the new local report as unverified notes. '
+        f'Incrementally update the meeting state using windows {first}-{last} of {total}. '
+        'The supplied source KV contains the current batch of windows and their related supplementary blocks. '
+        'Read the previous state and the new local reports as unverified notes. '
         'Block numbers indicate original source order. Supplementary evidence may precede or follow '
         'the primary window. Do not equate window order with the order of every source assertion. '
         '\nBEGIN WINDOW PROVENANCE\n' + json.dumps(provenance, ensure_ascii=False) +
-        '\nEND WINDOW PROVENANCE\nBEGIN NEW REPORT\n' + report['report'] +
-        '\nEND NEW REPORT\nBEGIN PREVIOUS STATE\n' + json.dumps(state, ensure_ascii=False) +
+        '\nEND WINDOW PROVENANCE\nBEGIN NEW REPORTS\n' +
+        '\n\n'.join(f'Window {report["window"]}\n{report["report"]}' for report in batch) +
+        '\nEND NEW REPORTS\nBEGIN PREVIOUS STATE\n' + json.dumps(state, ensure_ascii=False) +
         '\nEND PREVIOUS STATE\n'
         'Perform these two steps internally before returning the updated state.\n'
-        '1. Preserve valid information. Start from the previous state. Consider every existing item '
-        'and carry forward its text and supporting windows by default. Keep earlier decisions, '
-        'commitments, owners, dates, quantities, conditions, negations and unresolved matters, even '
-        'when the new report does not mention them. Add newly supported important information. '
-        'The absence of a topic in the current window is never a reason to discard it. '
-        'Do not replace the previous state with a summary of the new report alone.\n'
-        '2. Process outdated information. Use the actual source order to determine whether new evidence '
-        'explicitly supersedes, corrects or resolves an earlier item. Replace the changed part and '
-        'preserve unaffected details. Merge repetitions into one concise item. Remove a resolved issue, '
-        'retracted claim or superseded status only when supported by evidence. Keep tentative proposals '
-        'and genuine dependencies distinct from confirmed decisions. An assigned task is not proof '
-        'that its outcome has been resolved. Avoid conflicting statuses across sections.\n'
+        '1. Preserve valid information. Start with the earlier state and group the new reports by topics '
+        'already recorded. For an existing topic, rewrite one concise item to incorporate the new '
+        'supported details and keep its unaffected facts. Add a separate item only for a genuinely new '
+        'important decision, commitment, background fact or unresolved question. Preserve earlier '
+        'unique outcomes, owners, quantities, deadlines, conditions and negations even when absent from '
+        'the current batch. Do not copy every statement from the new reports into the state.\n'
+        '2. Process outdated information. Retain the latest supported status of each topic according '
+        'to source order. Replace superseded proposals, retractions and changed assignments rather than '
+        'listing every historical version. Remove resolved issues and repeated assertions. Preserve '
+        'distinct unresolved implementation details and genuinely tentative outcomes. An assigned task '
+        'alone does not establish that its outcome is resolved. Reconcile contradictions across sections.\n'
         'Keep context for essential background and constraints, decisions for supported outcomes, '
         'actions for explicitly requested or promised future tasks, and open_issues for unresolved matters. '
         'Retain the source window IDs supporting each item in its windows field, using only window IDs '
         'that have been processed. These are provenance hints; do not invent exact source positions. '
-        'Keep the state concise by merging duplicate descriptions and shortening less important background '
-        'while retaining earlier unique consequential facts. '
+        f'Aim for about {target_tokens} tokens of bullet text across all four sections, excluding JSON '
+        'formatting and window IDs. The state should grow only when necessary for new consequential facts. '
+        'Use brief context, compact topic-level decisions, explicit future tasks, and distinct unresolved '
+        'questions. Combine repeated details, remove procedural chatter and incidental alternatives, '
+        'and keep important information from earlier windows. '
         'Return one JSON object with exactly four keys context, decisions, actions, open_issues. '
         'Each value is a list of objects with text (one concise bullet in the source language) and '
         'windows (supporting zero-based window numbers). Use an empty list for an empty section. '
