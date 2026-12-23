@@ -55,7 +55,8 @@ def evidence_line(row):
     return label + ': ' + row['text']
 
 
-def retrieve_evidence(tokenizer, router, prefix, blocks, selected, reports, budget=1200, top_k=2):
+def retrieve_evidence(tokenizer, router, prefix, blocks, selected, reports, budget=1200, top_k=2,
+                      neighbor_radius=2):
     """Reserve a retrieval opportunity for each primary window, then fill globally."""
     started = time.perf_counter()
     queries = summary_queries(reports)
@@ -96,6 +97,28 @@ def retrieve_evidence(tokenizer, router, prefix, blocks, selected, reports, budg
         for cosine, i, q in candidates:
             if add(i, cosine, queries[q], 'primary_window'):
                 break
+    # A matched short response can depend on the nearby turns that introduced
+    # or resolved the issue. Recover related selected source context before
+    # allocating the remaining budget to additional global matches.
+    anchors = list(chosen.items())
+    query_ids = {(q['window'], q['text']): i for i, q in enumerate(queries)}
+    contextual = []
+    for anchor_id, anchor in anchors:
+        q = query_ids[(anchor['matched_window'], anchor['query'])]
+        for i, span in enumerate(spans):
+            distance = abs(span['block_id'] - anchor['block_id'])
+            if not 0 < distance <= neighbor_radius:
+                continue
+            cosine = similarities[q][i]
+            relation = float(source_vectors[anchor_id] @ source_vectors[i])
+            if cosine > 0 and relation > 0:
+                contextual.append((0.5 * (cosine + relation), anchor_id, i, q, cosine))
+    # Give each anchor at most one neighboring excerpt in this pass.
+    expanded = set()
+    for _, anchor_id, i, q, cosine in sorted(contextual, key=lambda row: (-row[0], row[2])):
+        if anchor_id not in expanded and add(i, cosine, queries[q], 'neighbor'):
+            chosen[i]['neighbor_of'] = chosen[anchor_id]['block_id']
+            expanded.add(anchor_id)
     for rank in range(top_k):
         for query, matches in zip(queries, ranked):
             if rank < len(matches):
@@ -107,4 +130,5 @@ def retrieve_evidence(tokenizer, router, prefix, blocks, selected, reports, budg
         query_embedding_tokens=query_stats['embedding_input_tokens'], text_tokens=used, budget=budget,
         primary_windows_covered=sorted({row['matched_window'] for row in chosen.values()
                                         if row['phase'] == 'primary_window'}),
+        neighbor_spans=sum(row['phase'] == 'neighbor' for row in chosen.values()),
         seconds=time.perf_counter()-started)

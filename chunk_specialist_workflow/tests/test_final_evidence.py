@@ -65,3 +65,27 @@ class FinalEvidenceTest(unittest.TestCase):
         self.assertIn(2, [row['block_id'] for row in result['evidence']])
         self.assertEqual(result['primary_windows_covered'], [0, 1])
         self.assertLessEqual(result['text_tokens'], 30)
+
+    def test_matched_followup_can_retrieve_preceding_decision_context(self):
+        texts = ['Manager: Double curved agreed.', 'UI: Articulation details.',
+                 'Manager: Is articulation a weak point?', 'Unrelated high similarity.']
+        tokenizer = SimpleNamespace(decode=lambda ids, **_: ' '.join(texts[i] for i in ids),
+                                    encode=lambda text, **_: text.split())
+        vectors = [torch.tensor([[.8, .6], [0., 1.], [1., 0.], [.99, .01]]),
+                   torch.tensor([[1., 0.]])]
+        router = SimpleNamespace(encode=lambda _: (vectors.pop(0), {'embedding_input_tokens': 10}))
+        result = retrieve_evidence(tokenizer, router, [0, 1, 2, 3], [[0], [1], [2], [3]],
+            [0, 1, 2, 3], [dict(window=0, report='Articulation weakness discussed.', primary_block_ids=[2])],
+            budget=40, top_k=1)
+        neighbors = [row for row in result['evidence'] if row['phase'] == 'neighbor']
+        self.assertEqual([row['block_id'] for row in neighbors], [3])
+        # Candidate 3 is within radius, so check the actual preceding decision
+        # in a meeting where the unrelated block is farther away.
+        vectors = [torch.tensor([[.8, .6], [0., 1.], [1., 0.], [.99, .01]]),
+                   torch.tensor([[1., 0.]])]
+        result = retrieve_evidence(tokenizer, router, [0, 1, 2, 3], [[0], [1], [2], [], [], [3]],
+            [0, 1, 2, 3], [dict(window=0, report='Articulation weakness discussed.', primary_block_ids=[2])],
+            budget=40, top_k=1)
+        neighbors = [row for row in result['evidence'] if row['phase'] == 'neighbor']
+        self.assertEqual([row['block_id'] for row in neighbors], [0])
+        self.assertEqual(neighbors[0]['neighbor_of'], 2)
