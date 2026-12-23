@@ -17,13 +17,15 @@ KNOWLEDGE_REQUEST = (
 )
 
 
-def knowledge_context(knowledge):
+def knowledge_context(knowledge, *, local=True):
     return (
         '\nThe following shared orientation notes were produced from the complete meeting. '
         'Use them to interpret entities, alternatives, references and relationships. Treat them as '
-        'unverified context; the source evidence determines what was actually said and decided. '
-        'For a local summary, keep the focus on the primary window and distinguish information '
-        'coming from other times in the meeting.\nBEGIN SHARED CONTEXT\n' +
+        'unverified context; the source evidence determines what was actually said and decided. ' +
+        ('For a local summary, keep the focus on the primary window and distinguish information '
+         'coming from other times in the meeting.' if local else
+         'Use the local summaries to recover important details beyond this contextual reference.') +
+        '\nBEGIN SHARED CONTEXT\n' +
         knowledge + '\nEND SHARED CONTEXT'
     )
 
@@ -62,12 +64,13 @@ NARRATIVE_OUTPUT = (
 DIRECT_NARRATIVE_REQUEST = NARRATIVE_TASK + 'Use the full meeting transcript as source evidence. ' + NARRATIVE_OUTPUT
 
 
-def summary_request(reports, evidence=None):
+def summary_request(reports, evidence=None, knowledge=None):
     request = (
         NARRATIVE_TASK +
         'The selected source context is authoritative; the local summaries below are unverified notes. '
         'They are ordered by primary window. Supplementary blocks may come from earlier or later '
-        'points, so use actual source order to resolve revisions. ' + NARRATIVE_OUTPUT + '\n'
+        'points, so use actual source order to resolve revisions. ' + NARRATIVE_OUTPUT +
+        (knowledge_context(knowledge, local=False) if knowledge is not None else '') + '\n'
         'BEGIN CHRONOLOGICAL LOCAL SUMMARIES\n' +
         json.dumps(reports, ensure_ascii=False) + '\nEND CHRONOLOGICAL LOCAL SUMMARIES'
     )
@@ -82,5 +85,17 @@ def summary_request(reports, evidence=None):
             '\nBEGIN CHRONOLOGICAL SOURCE EVIDENCE\n' +
             '\n'.join(evidence_line(row) for row in evidence) +
             '\nEND CHRONOLOGICAL SOURCE EVIDENCE'
+        )
+    if knowledge is not None:
+        request += (
+            '\nBefore writing, silently check coverage of the major discussion topics and '
+            'participants’ substantive contributions across the entire meeting. Retain the salient '
+            'agreed or provisional choices, reasons, distinct features, explicit next steps and '
+            'responsible people in their natural chronological progression. Do not reduce the '
+            'meeting to a list of background concepts from the shared reference. Use the actual '
+            'source terminology for important objects, features and decisions when appropriate. '
+            'Avoid generic concluding sentences in place of concrete outcomes. Aim for roughly '
+            '300–400 tokens of natural-language prose for a typical meeting, adding detail when '
+            'needed to cover important supported information. Return the summary only.'
         )
     return request

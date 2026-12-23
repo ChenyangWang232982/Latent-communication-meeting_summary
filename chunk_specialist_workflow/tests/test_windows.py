@@ -27,6 +27,9 @@ class ChunkSpecialistTest(unittest.TestCase):
         self.assertIn('Read the complete meeting', requests[0])
         self.assertIn('Shape alternatives are mutually exclusive.', requests[1])
         self.assertIn('Shape alternatives are mutually exclusive.', requests[2])
+        self.assertLess(requests[2].index('END SHARED CONTEXT'),
+                        requests[2].index('BEGIN CHRONOLOGICAL LOCAL SUMMARIES'))
+        self.assertIn('300–400 tokens', requests[2])
         self.assertEqual([call.args[1] for call in select.call_args_list], [[0, 1, 2], [0, 2], [0, 2]])
         self.assertEqual(generate.call_count, 3)
         self.assertEqual(answer, 'Final prose.')

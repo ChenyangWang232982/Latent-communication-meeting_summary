@@ -197,9 +197,8 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 prefix, blocks, selected, reports, budget=final_evidence_budget)
             runner.progress(f'Final evidence: {len(evidence["evidence"])} blocks, '
                             f'{evidence["text_tokens"]} text tokens')
-        request = summary_request(reports, evidence['evidence'] if evidence is not None else None)
-        if knowledge is not None:
-            request += knowledge_context(knowledge)
+        request = summary_request(reports, evidence['evidence'] if evidence is not None else None,
+                                  knowledge=knowledge)
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
     return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),
