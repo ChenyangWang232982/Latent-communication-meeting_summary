@@ -29,7 +29,7 @@ class ReceiverKVConfig:
     fp32_lm_head: bool = False
     top_k: int = 0
     repetition_penalty: float = 1.0
-    specialist_overlap: float = 0.25
+    specialist_overlap: float = 0.125
     specialist_temperature: float = 0.3
     specialist_top_p: float = 0.9
     specialist_repetition_penalty: float = 1.1

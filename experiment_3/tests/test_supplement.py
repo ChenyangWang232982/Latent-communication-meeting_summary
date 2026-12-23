@@ -131,10 +131,10 @@ class SupplementTest(unittest.TestCase):
             answer, detail = run_specialists(runner, 'source', [0, 1, 2, 3], [0],
                 [0, 1, 2, 3], object(), [[1], [2], [3]], transcript_tokens=1024,
                 windows=windows, semantic_context=True)
-        self.assertEqual(used, [[0, 1, 3], [0, 1, 2, 3]])
-        self.assertIn('Additional related block IDs: [2]', requests[0])
-        self.assertIn('not report order alone', requests[1])
-        self.assertEqual(detail['reports'][0]['primary_block_ids'], [0])
+        self.assertEqual(used, [[0, 1, 2, 3]] + [[0, 1, 3]]*3 + [[0, 1, 2, 3]])
+        self.assertIn('Additional related block IDs: [2]', requests[1])
+        self.assertIn('not report order alone', requests[-1])
+        self.assertEqual(detail['reports'][1]['primary_block_ids'], [0])
 
     def test_repeated_acknowledgments_do_not_beat_substantive_related_evidence(self):
         texts = {0: 'Alice: The loan batch will use disposable batteries without a dock.',

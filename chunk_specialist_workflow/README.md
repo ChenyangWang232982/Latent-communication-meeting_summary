@@ -13,7 +13,7 @@ transcript -> one full source prefill -> attention/optional vector selection
 ```
 
 Window count: max(1, floor(raw_transcript_tokens/1024 + .5)). Complete consecutive
-speaker blocks are balanced across windows, with .25 backward overlap by default.
+speaker blocks are balanced across windows, with .125 backward overlap by default.
 Whole turns remain intact. Window count cannot exceed available blocks.
 
 SemanticSummaryRunner prepares augmented windows using vector/supplement.py:
@@ -22,7 +22,12 @@ blocks within radius 1. Original positions and order are preserved. Instructions
 identify primary and supplementary block IDs. Similarity and recency alone do not
 establish agreement or a revised decision. Dropped global evidence is not restored.
 
-Each local stage receives only its augmented window. Final synthesis receives
+One Context specialist reads the global selected evidence with its own prompt.
+Each window runs three independent local stages for Decisions, Actions and
+Open Issues. Each stage receives the same augmented window and produces
+notes for its own role. The three outputs are grouped in one report per window.
+The whole-meeting Context report precedes the chronological local reports.
+Final synthesis receives
 all global selected evidence and ordered local reports. Local stages do not think;
 final thinking is enabled by default. No separate review agent is used.
 

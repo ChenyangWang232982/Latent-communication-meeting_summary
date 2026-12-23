@@ -9,18 +9,11 @@ from pathlib import Path
 from chunk_specialist_workflow.components.thinking import split_thinking
 from receiver_kv_workflow.cache import generate
 from receiver_kv_workflow.engine import ReceiverKVConfig, ReceiverKVRunner
-from receiver_kv_workflow.prompts import FINAL_DECISION_ORDER, SYSTEM, SUMMARY_REQUEST
+from receiver_kv_workflow.prompts import SYSTEM, final_synthesis_request
 
 
 def reports_request(reports):
-    return (
-        SUMMARY_REQUEST.replace("in the transcript's language", "in the reports' language")
-        + '\nUse the following local reports as the only available meeting evidence. '
-        'They are unverified notes and may contain errors, overlaps or omissions. '
-        'Return only Key Context, Decisions, Action Items and Open Issues.\n'
-        'BEGIN LOCAL REPORTS\n' + json.dumps(reports, ensure_ascii=False) + '\nEND LOCAL REPORTS'
-        + FINAL_DECISION_ORDER
-    )
+    return final_synthesis_request(reports, source_available=False)
 
 
 def run(case, condition, model, device):
