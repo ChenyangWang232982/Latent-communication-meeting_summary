@@ -6,6 +6,7 @@ import torch
 from chunk_specialist_workflow.components import generation
 from receiver_kv_workflow.engine import ReceiverKVConfig
 from experiment_3.components.compression import render
+from chunk_specialist_workflow.components.consolidation import organize_reports
 
 
 class CompressionTest(unittest.TestCase):
@@ -45,3 +46,36 @@ class CompressionTest(unittest.TestCase):
         request = suffix.call_args.args[3]
         self.assertIn('test payload', request)
         self.assertNotIn('Reports are ordered by their primary windows', request)
+
+    def test_role_organization_preserves_sections_and_window_order(self):
+        organized = organize_reports(list(reversed(self.reports)))
+        self.assertEqual(organized['decisions'][0]['window'], 0)
+        self.assertIn('  - except staff', organized['decisions'][0]['report'])
+        self.assertEqual(organized['actions'][0]['window'], 1)
+        self.assertEqual(organized['actions'][0]['supplement_block_ids'], [])
+        self.assertEqual(organized['open_issues'], [])
+        unsorted = organize_reports([
+            dict(window=2, report='## Decisions\n- Late decision'),
+            dict(window=0, report='**Decisions:**\n- Early proposal')])
+        self.assertEqual([r['window'] for r in unsorted['decisions']], [0, 2])
+
+    def test_role_replay_runs_four_integrators_and_final_merge(self):
+        runner = SimpleNamespace(config=ReceiverKVConfig(summary_thinking=False),
+            tokenizer=None, model=None, torch=torch, progress=lambda _: None, _sync=lambda: None,
+            _tensor=lambda x: x, context_limit=10000)
+        with patch.object(generation, 'select_cache', return_value=[]) as select, \
+             patch.object(generation, 'suffix', return_value=[4]) as suffix, \
+             patch.object(generation, 'generate', return_value=('integrated', 2, False, {})) as decode:
+            answer, detail = generation.run_specialists(
+                runner, 'source', [0, 1, 2], [], [0, 2], 'cache', [],
+                transcript_tokens=3, semantic_context=True, replay_reports=self.reports)
+        self.assertEqual(decode.call_count, 5)
+        self.assertEqual([call.args for call in select.call_args_list], [('cache', [0, 2])] * 5)
+        requests = [call.args[3] for call in suffix.call_args_list]
+        self.assertIn('Proposed under 40', requests[1])
+        self.assertNotIn('Not approved: over 40', requests[1])
+        self.assertIn('Not approved: over 40', requests[2])
+        self.assertIn('Combine the four integrated sections', requests[-1])
+        self.assertEqual(list(detail['stages']), [
+            'consolidate_context', 'consolidate_decisions', 'consolidate_actions',
+            'consolidate_open_issues', 'chunk_summary'])

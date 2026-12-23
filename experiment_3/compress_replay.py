@@ -1,4 +1,4 @@
-"""Replay only final synthesis from frozen V3 semantic reports and source positions."""
+"""Replay consolidation and final synthesis from frozen V3 semantic reports."""
 import argparse
 import json
 import time
@@ -31,20 +31,35 @@ def replay(runner, case, dest, modes, threshold):
     results = {}
     for mode in modes:
         start = time.perf_counter()
-        if mode == 'original':
+        if mode in ('original', 'roles'):
             payload, stats = json.dumps(reports, ensure_ascii=False), {}
         else:
             payload, stats = render(reports, runner.semantic_router if mode == 'topics' else None, threshold)
         stats['preparation_seconds'] = time.perf_counter() - start
         (dest / f'{mode}.reports.txt').write_text(payload, encoding='utf-8')
         runner.progress(f"{source['id']} / {mode}")
+        def snapshot(event):
+            name = f'{mode}.{event["stage"]}.partial.txt' if mode == 'roles' else f'{mode}.partial.txt'
+            (dest / name).write_text(event['text'], encoding='utf-8')
+
         answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, [],
             transcript_tokens=saved['transcript_tokens'], semantic_context=True,
-            replay_payload=payload, grouped=mode == 'topics',
-            on_generation=lambda event: (dest / f'{mode}.partial.txt').write_text(event['text'], encoding='utf-8'))
+            replay_payload=payload if mode != 'roles' else None, grouped=mode == 'topics',
+            replay_reports=reports if mode == 'roles' else None, on_generation=snapshot)
         (dest / f'{mode}.summary.txt').write_text(answer, encoding='utf-8')
+        if mode == 'roles':
+            atomic_json(dest / 'roles.organized.json', detail['consolidation']['organized'])
+            for role, integrated in detail['consolidation']['integrated'].items():
+                (dest / f'roles.{role}.txt').write_text(integrated, encoding='utf-8')
+            atomic_json(dest / 'roles.thinking.json', detail['thinking_outputs'])
         stage = detail['stages']['chunk_summary']
         stats.update(stage)
+        stats.update(
+            total_prompt_tokens=sum(s['prompt_tokens'] for s in detail['stages'].values()),
+            total_output_tokens=sum(s['output_tokens'] for s in detail['stages'].values()),
+            total_kv_position_events=sum(s['source_kv_positions'] for s in detail['stages'].values()),
+            total_replay_seconds=stats['preparation_seconds'] + detail['pipeline_seconds'],
+            stages=detail['stages'])
         if source.get('reference'):
             stats.update(reference_metrics(answer, source['reference']))
         results[mode] = stats
@@ -81,9 +96,12 @@ def run(args):
         except Exception as exc:
             atomic_json(dest / 'failure.json', dict(error=str(exc)))
             print(f'{sample_id}: {exc}', flush=True)
-    lines = [f'Completed: {len(pairs)}/{len(cases)}. Final stage only. ROUGE measures reference similarity.']
+    lines = [f'Completed: {len(pairs)}/{len(cases)}. Saved specialists reused. ROUGE measures reference similarity.',
+             'prompt_tokens, source_kv_positions, output_tokens and seconds refer to final synthesis. '
+             'Total columns include all replay generation stages; shared source prefill is excluded.']
     if pairs:
-        keys = ['prompt_tokens', 'source_kv_positions', 'output_tokens', 'preparation_seconds', 'seconds']
+        keys = ['prompt_tokens', 'source_kv_positions', 'output_tokens', 'preparation_seconds', 'seconds',
+                'total_prompt_tokens', 'total_output_tokens', 'total_kv_position_events', 'total_replay_seconds']
         if all('rouge_l_f1' in p[args.modes[0]] for p in pairs):
             keys.extend(['rouge_1_f1', 'rouge_2_f1', 'rouge_l_f1'])
         lines.append('mode | ' + ' | '.join(keys))
@@ -101,7 +119,7 @@ if __name__ == '__main__':
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/compression_replay'))
     parser.add_argument('--sample-id')
     parser.add_argument('--num-samples', type=int, default=3, help='0 for all')
-    parser.add_argument('--modes', nargs='+', choices=['original', 'compact', 'topics'],
+    parser.add_argument('--modes', nargs='+', choices=['original', 'compact', 'topics', 'roles'],
                         default=['original', 'compact', 'topics'])
     parser.add_argument('--threshold', type=float, default=0.75)
     parser.add_argument('--embedding-model')
