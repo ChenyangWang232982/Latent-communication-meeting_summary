@@ -7,6 +7,7 @@ from chunk_specialist_workflow.components import generation
 from receiver_kv_workflow.engine import ReceiverKVConfig
 from experiment_3.components.compression import render
 from chunk_specialist_workflow.components.consolidation import organize_reports
+from chunk_specialist_workflow.components.issue_review import apply_review, issue_items
 
 
 class CompressionTest(unittest.TestCase):
@@ -84,3 +85,40 @@ class CompressionTest(unittest.TestCase):
         self.assertEqual(list(detail['stages']), [
             'consolidate_context', 'consolidate_decisions', 'consolidate_actions',
             'consolidate_open_issues', 'chunk_summary'])
+
+    def test_issue_review_applies_changes_and_keeps_unreviewed_items(self):
+        issues = issue_items('**Open Issues**\n- Choice of material\n- Shape and strength\n'
+                             '  - Test under load\n- Delivery date')
+        self.assertEqual(len(issues), 3)
+        body, audit = apply_review(issues, '[{"id":1,"action":"drop","reason":"Decided"},'
+            '{"id":2,"action":"replace","text":"Strength under load remains unclear"}]')
+        self.assertEqual(body, '- Strength under load remains unclear\n- Delivery date')
+        self.assertFalse(audit['verdicts'][2]['valid'])
+        fallback, audit = apply_review(issues, 'invalid response')
+        self.assertIn('Choice of material', fallback)
+        self.assertIn('Test under load', fallback)
+        self.assertIsNotNone(audit['parse_error'])
+
+    def test_review_stage_runs_before_final_synthesis(self):
+        runner = SimpleNamespace(config=ReceiverKVConfig(summary_thinking=False),
+            tokenizer=None, model=None, torch=torch, progress=lambda _: None, _sync=lambda: None,
+            _tensor=lambda x: x, context_limit=10000)
+        answers = ['context', '- Material chosen', '- Test strength',
+                   '- Material choice\n- Strength unresolved',
+                   '[{"id":1,"action":"drop"},{"id":2,"action":"keep"}]', 'summary']
+        outputs = [(answer, 5, False, {'answer_tokens': 4, 'terminal_tokens': 1})
+                   for answer in answers]
+        with patch.object(generation, 'select_cache', return_value=[]) as select, \
+             patch.object(generation, 'suffix', return_value=[4]) as suffix, \
+             patch.object(generation, 'generate', side_effect=outputs):
+            _, detail = generation.run_specialists(
+                runner, 'source', [0, 1, 2], [], [0, 2], 'cache', [],
+                transcript_tokens=3, semantic_context=True, replay_reports=self.reports,
+                review_open_issues=True)
+        self.assertEqual(select.call_count, 6)
+        requests = [call.args[3] for call in suffix.call_args_list]
+        self.assertIn('Material chosen', requests[4])
+        self.assertIn('Test strength', requests[4])
+        self.assertNotIn('Material choice', requests[5])
+        self.assertIn('Strength unresolved', requests[5])
+        self.assertEqual(detail['consolidation']['issue_review']['counts'], {'drop': 1, 'keep': 1})

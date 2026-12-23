@@ -31,7 +31,8 @@ def replay(runner, case, dest, modes, threshold):
     results = {}
     for mode in modes:
         start = time.perf_counter()
-        if mode in ('original', 'roles'):
+        role_mode = mode in ('roles', 'roles_review')
+        if mode == 'original' or role_mode:
             payload, stats = json.dumps(reports, ensure_ascii=False), {}
         else:
             payload, stats = render(reports, runner.semantic_router if mode == 'topics' else None, threshold)
@@ -39,19 +40,26 @@ def replay(runner, case, dest, modes, threshold):
         (dest / f'{mode}.reports.txt').write_text(payload, encoding='utf-8')
         runner.progress(f"{source['id']} / {mode}")
         def snapshot(event):
-            name = f'{mode}.{event["stage"]}.partial.txt' if mode == 'roles' else f'{mode}.partial.txt'
+            name = f'{mode}.{event["stage"]}.partial.txt' if role_mode else f'{mode}.partial.txt'
             (dest / name).write_text(event['text'], encoding='utf-8')
 
         answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, [],
             transcript_tokens=saved['transcript_tokens'], semantic_context=True,
-            replay_payload=payload if mode != 'roles' else None, grouped=mode == 'topics',
-            replay_reports=reports if mode == 'roles' else None, on_generation=snapshot)
+            replay_payload=payload if not role_mode else None, grouped=mode == 'topics',
+            replay_reports=reports if role_mode else None, review_open_issues=mode == 'roles_review',
+            on_generation=snapshot)
         (dest / f'{mode}.summary.txt').write_text(answer, encoding='utf-8')
-        if mode == 'roles':
-            atomic_json(dest / 'roles.organized.json', detail['consolidation']['organized'])
+        if role_mode:
+            atomic_json(dest / f'{mode}.organized.json', detail['consolidation']['organized'])
             for role, integrated in detail['consolidation']['integrated'].items():
-                (dest / f'roles.{role}.txt').write_text(integrated, encoding='utf-8')
-            atomic_json(dest / 'roles.thinking.json', detail['thinking_outputs'])
+                (dest / f'{mode}.{role}.txt').write_text(integrated, encoding='utf-8')
+            atomic_json(dest / f'{mode}.thinking.json', detail['thinking_outputs'])
+            if mode == 'roles_review':
+                review = detail['consolidation']['issue_review']
+                atomic_json(dest / f'{mode}.issue_review.json', review)
+                stats['issue_review_counts'] = review['counts']
+                stats['issue_review_valid'] = (review['parse_error'] is None
+                                                and all(v['valid'] for v in review['verdicts']))
         stage = detail['stages']['chunk_summary']
         stats.update(stage)
         stats.update(
@@ -122,7 +130,7 @@ if __name__ == '__main__':
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/compression_replay'))
     parser.add_argument('--sample-id')
     parser.add_argument('--num-samples', type=int, default=3, help='0 for all')
-    parser.add_argument('--modes', nargs='+', choices=['original', 'compact', 'topics', 'roles'],
+    parser.add_argument('--modes', nargs='+', choices=['original', 'compact', 'topics', 'roles', 'roles_review'],
                         default=['original', 'compact', 'topics'])
     parser.add_argument('--threshold', type=float, default=0.75)
     parser.add_argument('--embedding-model')

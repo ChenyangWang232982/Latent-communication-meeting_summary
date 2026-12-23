@@ -7,6 +7,7 @@ from receiver_kv_workflow.cache import generate, select_cache, size_bytes
 from .windows import selected_windows, target_parts
 from .thinking import split_thinking
 from .consolidation import FINAL_TOKEN_BUDGET, ROLE_TOKEN_BUDGETS, organize_reports, role_request
+from .issue_review import apply_review, issue_items, review_request
 
 
 def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
@@ -23,7 +24,8 @@ def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
 
 def run_specialists(runner, transcript, prefix, protected, selected, source, blocks, *, on_generation=None,
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
-                    semantic_context=False, replay_payload=None, grouped=False, replay_reports=None):
+                    semantic_context=False, replay_payload=None, grouped=False, replay_reports=None,
+                    review_open_issues=False):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -36,7 +38,8 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
     stages, reports, thinking_outputs = {}, [], {}
 
     def decode(stage, request, positions, seed, temperature, top_p, penalty, answer_budget=None):
-        thinking = (stage.endswith('chunk_summary') or stage.startswith('consolidate_')) and runner.config.summary_thinking
+        thinking = (stage.endswith('chunk_summary') or stage.startswith('consolidate_')
+                    or stage == 'review_open_issues') and runner.config.summary_thinking
         if communication == 'text':
             excerpts, _, _ = selected_evidence_excerpts(runner.tokenizer, transcript, positions)
             ids = suffix(runner.tokenizer, excerpts, [], request, enable_thinking=thinking)
@@ -126,6 +129,19 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 runner.config.summary_top_p, runner.config.repetition_penalty,
                 answer_budget=ROLE_TOKEN_BUDGETS[role])
         consolidation = dict(organized=organized, integrated=integrated)
+        if review_open_issues:
+            original_issues = integrated['open_issues']
+            candidates = issue_items(original_issues)
+            if candidates:
+                verdicts = decode('review_open_issues',
+                    review_request(candidates, integrated['decisions'], integrated['actions']),
+                    selected, runner.config.summary_seed, runner.config.summary_temperature,
+                    runner.config.summary_top_p, runner.config.repetition_penalty)
+                integrated['open_issues'], audit = apply_review(candidates, verdicts)
+                consolidation['issue_review'] = dict(before=original_issues, after=integrated['open_issues'], **audit)
+            else:
+                consolidation['issue_review'] = dict(before=original_issues, after=original_issues,
+                    verdicts=[], counts={}, parse_error=None, raw_response='')
         payload = json.dumps(integrated, ensure_ascii=False)
         order = 'They are integrated by meeting-summary section'
     else:
@@ -161,6 +177,10 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     'Prioritize final decisions, assigned tasks, owners, deadlines and genuine unresolved '
                     'dependencies. Keep supporting rationale only when needed. Do not copy entire integrated '
                     'sections or repeat a decision as an unresolved issue unless a distinct dependency remains.')
+        if review_open_issues:
+            request += (' The supplied open issues have been reviewed against decisions, actions and source '
+                        'evidence. Preserve the remaining supported issues. Do not reintroduce resolved or '
+                        'duplicate issues from the other sections.')
     elif semantic_context:
         ordering = 'Window numbers indicate primary order' if grouped else 'Reports are ordered by their primary windows'
         request += (f'\n{ordering}, but supplementary evidence can come '
