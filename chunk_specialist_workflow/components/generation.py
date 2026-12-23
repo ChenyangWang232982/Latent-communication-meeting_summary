@@ -6,7 +6,7 @@ from receiver_kv_workflow.prompts import SYSTEM, SUMMARY_REQUEST, selected_evide
 from receiver_kv_workflow.cache import generate, select_cache, size_bytes
 from .windows import selected_windows, target_parts
 from .thinking import split_thinking
-from .incremental import empty_state, parse_state, render_state, update_request
+from .incremental import apply_delta, empty_state, parse_state, render_state, update_request
 
 
 def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
@@ -23,7 +23,8 @@ def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
 
 def run_specialists(runner, transcript, prefix, protected, selected, source, blocks, *, on_generation=None,
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
-                    semantic_context=False, replay_reports=None, incremental=False, on_state=None):
+                    semantic_context=False, replay_reports=None, incremental=False, on_state=None,
+                    delta_updates=False):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -115,27 +116,34 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
     if incremental:
         state = empty_state()
         snapshots = []
+        next_id = 1
         for index, report in enumerate(reports):
             window_id = report['window']
             positions = windows[window_id]['positions']
             history = reports[:index+1]
-            request = update_request(state, report, history, len(reports))
+            request = update_request(state, report, history, len(reports), delta=delta_updates)
             stage = f'summary_update_{index:03d}'
             raw = decode(stage, request, positions, runner.config.summary_seed,
                          runner.config.summary_temperature, runner.config.summary_top_p,
                          runner.config.repetition_penalty)
             known = {r['window'] for r in history}
+            def apply(raw):
+                if delta_updates:
+                    return apply_delta(state, raw, window_id, next_id)
+                return parse_state(raw, known), next_id, {}
             try:
-                state = parse_state(raw, known)
+                state, next_id, audit = apply(raw)
             except ValueError:
                 runner.progress(f'{stage}: invalid structured state; retrying once')
-                raw = decode(stage + '_retry', request + '\nReturn only a valid JSON object with all four keys.',
+                raw = decode(stage + '_retry', request + '\nReturn only a valid JSON object in the requested schema.',
                     positions, runner.config.summary_seed+1, runner.config.summary_temperature,
                     runner.config.summary_top_p, runner.config.repetition_penalty)
-                state = parse_state(raw, known)
+                state, next_id, audit = apply(raw)
             snapshot = dict(window=window_id, state=state,
                             primary_block_ids=report.get('primary_block_ids', []),
                             supplement_block_ids=report.get('supplement_block_ids', []))
+            if delta_updates:
+                snapshot['changes'] = audit
             snapshots.append(snapshot)
             if on_state:
                 on_state(snapshot)
