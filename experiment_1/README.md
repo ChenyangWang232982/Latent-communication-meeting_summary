@@ -29,7 +29,7 @@ python -m experiment_1 \
   --role-budget-ratio 0.25 \
   --speaker-neighbor-blocks 1 \
   --vector-routing \
-  --specialist-overlap 0.125 \
+  --specialist-overlap 0.25 \
   --summary-thinking \
   --seed 12 \
   --summary-seed 42
@@ -44,18 +44,15 @@ count, not word count. Rebuild old length-filtered exports in a new directory.
 
 Defaults: local temperature 0.3, top_p 0.9, generated-only repetition penalty 1.1;
 final temperature 0.3, top_p 0.9, repetition penalty 1.0; top_k disabled. Local seed
-is `seed + 1 + 3 * part_index + role_index`; whole-meeting Context uses `seed`
-and final seed is `summary_seed`. Model precision is the normal
+is `seed + part_index`; final seed is `summary_seed`. Model precision is the normal
 loaded precision unless the explicit optional `--fp32-lm-head` control is supplied.
 No output-token or item cap is imposed; context exhaustion is an error.
 
 Windows cover only selected source evidence; discarded turns are not restored.
 The target count is `max(1, floor(n/1024 + 0.5))` from raw full-transcript tokens,
 with round-half-up. Complete selected speaker blocks are balanced into that many
-windows (capped by available blocks). One-eighth backward overlap adds context
-without extra windows; oversized turns stay intact. Each window runs three
-specialists for Decisions, Actions and Open Issues. A separate Context specialist
-reads the global selected evidence once. Each window specialist is told its window
+windows (capped by available blocks). Quarter overlap adds context without extra
+specialists; oversized turns stay intact. Each specialist is told its window
 number and total in meeting order. No additional current-part original text or
 global context is sent to local specialists. Weights are shared; execution is sequential.
 
@@ -83,8 +80,7 @@ repetition.json                       exact duplicate bullet diagnostics
 human_review.csv                      optional blank manual annotation sheet
 ```
 
-The global context stage is `global_context_specialist`. Local stages are `chunk_specialist_000_decisions`,
-`chunk_specialist_000_actions` and `chunk_specialist_000_open_issues`, etc.; text stages add `text_`. Final stages
+Local stages are `chunk_specialist_000`, etc.; text stages add `text_`. Final stages
 are `chunk_summary` and `text_chunk_summary`. Partial text can include thinking;
 only the final answer is quality-scored. Old per-token logits/cache-condition
 diagnostics have been retired with the direct-summary workflow.

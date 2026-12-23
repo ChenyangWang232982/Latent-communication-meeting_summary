@@ -75,7 +75,7 @@ def analyze(root, output):
                 closing_retained=cov['closing']['fully_retained'] if cov else None,
                 co_location=cov['both_in_same_local_window'] if cov else None,
                 common_local_windows=sorted(set(cov['opening']['local_windows']) & set(cov['closing']['local_windows'])) if cov else [],
-                specialist_count=detail.get('actual_specialist_count', detail['actual_specialist_windows']) if detail else 0,
+                specialist_count=detail['actual_specialist_windows'] if detail else 0,
                 **metrics, **rep, expected=keys[sid]['expected'],
                 summary_path=str(summary.resolve())))
         for path in [case/'source.json', case/'selection.json', case/'target_coverage.json',

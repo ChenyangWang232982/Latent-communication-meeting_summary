@@ -15,10 +15,9 @@ class ChunkSpecialistTest(unittest.TestCase):
             context_limit=100, progress=lambda _: None, _sync=lambda: None,
             _tensor=lambda ids: torch.tensor([ids]))
         target = 'chunk_specialist_workflow.components.generation.'
-        requests, calls, evidence, events, prompts = [], [], [], [], []
+        requests, calls, evidence, events = [], [], [], []
         def prompt(tokenizer, transcript, prefix, request, **kwargs):
             requests.append(request)
-            prompts.append((transcript, prefix))
             return [9]
         def generate(model, tokenizer, cache, ids, **kwargs):
             calls.append((cache, kwargs['absolute_start'], kwargs['temperature'], kwargs['top_p']))
@@ -37,25 +36,16 @@ class ChunkSpecialistTest(unittest.TestCase):
         self.assertEqual(kv['windows'], text['windows'])
         self.assertEqual(kv['target_specialist_parts'], 2)
         self.assertEqual(kv['actual_specialist_windows'], 2)
-        self.assertEqual(kv['actual_specialist_count'], 7)
-        self.assertEqual(requests[:8], requests[8:])
-        self.assertEqual(evidence, [[0,1,2,5,6]] + [[0,1,2]]*3 + [[0,5,6]]*3 + [[0,1,2,5,6]])
-        self.assertEqual(prompts[0], ('source', [0]*7))
-        self.assertEqual(prompts[8], ('Alice: original selected evidence', []))
-        self.assertEqual(calls[0][:2], ('copied KV', 7))
-        self.assertEqual(kv['stages']['global_context_specialist']['source_kv_positions'], 5)
-        self.assertEqual(kv['stages']['global_context_specialist']['source_text_bytes'], 0)
-        self.assertEqual(kv['reports'][0]['scope'], 'whole_meeting')
+        self.assertEqual(requests[:3], requests[3:])
+        self.assertEqual(evidence, [[0,1,2], [0,5,6], [0,1,2,5,6]])
         self.assertEqual(kv['synthesis_selected_positions'], [0,1,2,5,6])
         self.assertNotIn('CURRENT MEETING PART', requests[0])
-        self.assertIn('Window 1 of 2', requests[1])
-        self.assertIn('Window 2 of 2', requests[4])
-        for request, role in zip(requests[:4], ['Context', 'Decisions', 'Actions', 'Open Issues']):
-            self.assertIn(f'{role} specialist', request)
-        self.assertEqual(select.call_count, 8)
+        self.assertIn('window 1 of 2', requests[0])
+        self.assertIn('window 2 of 2', requests[1])
+        self.assertEqual(select.call_count, 3)
         self.assertEqual(events[-1]['stage'], 'text_chunk_summary')
-        self.assertTrue(all(cache is None and start == 0 for cache, start, _, _ in calls[8:]))
-        self.assertEqual([c[2:] for c in calls[:8]], [c[2:] for c in calls[8:]])
+        self.assertTrue(all(cache is None and start == 0 for cache, start, _, _ in calls[3:]))
+        self.assertEqual([c[2:] for c in calls[:3]], [c[2:] for c in calls[3:]])
         self.assertTrue(all(v['source_kv_bytes'] == 0 and v['source_text_bytes'] > 0
                             for v in text['stages'].values()))
 
@@ -103,20 +93,19 @@ class ChunkSpecialistTest(unittest.TestCase):
             requests.append(request)
             return [9]
         def generate(model, tokenizer, cache, ids, **kwargs):
-            caches.append(pairs(cache)[0][0].flatten().tolist() if cache is not None else None)
-            if cache is not None:
-                pairs(cache)[0][0].fill_(-1)
+            caches.append(pairs(cache)[0][0].flatten().tolist())
+            pairs(cache)[0][0].fill_(-1)
             return f'local report {len(caches)}', 2, False, dict(answer_tokens=1, terminal_tokens=1)
         target = 'chunk_specialist_workflow.components.generation.'
         with patch(target+'suffix', side_effect=prompt), patch(target+'generate', side_effect=generate):
             answer, result = run_specialists(runner, 'source', [0]*7, [0], [0,1,2,5,6], source,
                                             [[1,2], [3,4], [5,6]], transcript_tokens=2048)
-        self.assertEqual(caches, [[0,1,2,5,6]] + [[0,1,2]]*3 + [[0,5,6]]*3 + [[0,1,2,5,6]])
+        self.assertEqual(caches, [[0,1,2], [0,5,6], [0,1,2,5,6]])
         self.assertTrue(torch.equal(pairs(source)[0][0], tensor))
-        self.assertEqual(answer, 'local report 8')
-        self.assertEqual(len(result['reports']), 3)
-        self.assertLess(requests[-1].index('local report 1'), requests[-1].index('local report 5'))
-        self.assertEqual(sum(x['output_tokens'] for x in result['stages'].values()), 16)
+        self.assertEqual(answer, 'local report 3')
+        self.assertEqual(len(result['reports']), 2)
+        self.assertLess(requests[-1].index('local report 1'), requests[-1].index('local report 2'))
+        self.assertEqual(sum(x['output_tokens'] for x in result['stages'].values()), 6)
 
     def test_thinking_only_at_synthesis_and_reasoning_excluded_from_answer(self):
         import torch
@@ -142,7 +131,7 @@ class ChunkSpecialistTest(unittest.TestCase):
         with patch(target+'suffix', side_effect=prompt), patch(target+'generate', side_effect=generate), \
              patch(target+'select_cache', return_value=object()), patch(target+'size_bytes', return_value=100):
             answer, result = run_specialists(runner, 'source', [0]*2, [0], [0,1], object(), [[1]])
-        self.assertEqual(flags, [False]*4 + [True])
+        self.assertEqual(flags, [False, True])
         self.assertEqual(answer, 'Final answer')
         self.assertEqual(result['thinking_outputs'], {'chunk_summary': 'Reasoning'})
         counts = result['stages']['chunk_summary']['generation_counts']

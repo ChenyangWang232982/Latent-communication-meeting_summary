@@ -114,8 +114,8 @@ python -m experiment_1 \
 
 取当前文件前3个样本，每条分别运行 `chunk_kv` 与 `chunk_text`，不是每个数据集各3条。
 输出包含 ROUGE、逻辑 token、耗时、显存、重复诊断、逐样本摘要和中间报告。
-窗口目标数为 `max(1, floor(全文token数/1024 + 0.5))`，保留完整发言块；12.5%重叠
-不增加窗口数量。每个窗口有三个按职责分工的 Specialist（Decisions、Actions、Open Issues），Context 由独立 Specialist 读取全局筛选证据生成一次。少于目标数的可用发言块按实际数量处理。`overview.*` 提供总览和
+窗口目标数为 `max(1, floor(全文token数/1024 + 0.5))`，保留完整发言块；25%重叠
+不增加窗口数量。少于目标数的可用发言块按实际数量处理。`overview.*` 提供总览和
 `[0,4000)`、`[4000,8000)`、`[8000,12000)`、`[12000,16000)`、`[16000,+∞)`分组。
 BERTScore 使用保存后的结果离线补评，不重新生成摘要；不使用 AI judge。
 详细指令、指标定义和断点续跑见 [experiment_1/README.md](experiment_1/README.md)。

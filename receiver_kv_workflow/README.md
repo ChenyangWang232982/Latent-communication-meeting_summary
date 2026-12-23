@@ -21,11 +21,7 @@ KV is the default communication; --variants chunk_kv chunk_text also compares
 verbatim text using the same supplemented windows. Neither runs an additional
 unaugmented baseline. Historical controls remain in experiment_1/2/3.
 
-The Context specialist reads the global selected evidence once per workflow.
-Each window runs Decisions, Actions and Open Issues specialists. Their notes
-are grouped into a report in meeting order.
-
-Defaults: role budget .25, speaker neighbors 1, local overlap .125, local sampling
+Defaults: role budget .25, speaker neighbors 1, local overlap .25, local sampling
 .3/.9 with repetition penalty 1.1. Final synthesis uses sampling .3/.9 and thinking;
 --no-summary-thinking disables final thinking. Local stages remain non-thinking.
 
