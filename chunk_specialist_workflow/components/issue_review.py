@@ -3,6 +3,8 @@ import json
 import re
 from collections import Counter
 
+from .consolidation import section
+
 
 def issue_items(text):
     """Split top-level bullets, keeping nested details with their parent."""
@@ -12,7 +14,8 @@ def issue_items(text):
     items = []
     current = []
     for line in lines:
-        if line.strip(' #*:_\t').lower() in ('open issues', 'open issues section'):
+        title = line.strip(' #*:_\t').lower().removesuffix(' section')
+        if section(title):
             continue
         match = bullet.match(line)
         if match and len(match[1]) == indentation:
@@ -74,7 +77,7 @@ def apply_review(items, answer):
         action = verdict.get('action')
         replacement = verdict.get('text')
         valid = (seen[issue_id] == 1 and action in ('keep', 'drop', 'replace')
-                 and (action != 'replace' or isinstance(replacement, str) and replacement.strip()))
+                 and (action != 'replace' or isinstance(replacement, str) and bool(replacement.strip())))
         if not valid:
             action = 'keep'
         if action != 'drop':

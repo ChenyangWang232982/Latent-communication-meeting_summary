@@ -8,6 +8,7 @@ from .windows import selected_windows, target_parts
 from .thinking import split_thinking
 from .consolidation import FINAL_TOKEN_BUDGET, ROLE_TOKEN_BUDGETS, organize_reports, role_request
 from .issue_review import apply_review, issue_items, review_request
+from .deduplication import apply_edits, candidate_pairs, collect_items, edit_request
 
 
 def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
@@ -25,7 +26,7 @@ def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
 def run_specialists(runner, transcript, prefix, protected, selected, source, blocks, *, on_generation=None,
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
                     semantic_context=False, replay_payload=None, grouped=False, replay_reports=None,
-                    review_open_issues=False):
+                    review_open_issues=False, dedup_threshold=None):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -186,9 +187,21 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         request += (f'\n{ordering}, but supplementary evidence can come '
                     'from earlier or later source blocks. Use source order, not report order alone, '
                     'when interpreting revisions. Block IDs are provenance hints, not verified citations.')
+    if dedup_threshold is not None:
+        items = collect_items(consolidation['integrated'])
+        runner.progress('Cross-section semantic matching started')
+        tick = time.perf_counter()
+        pairs, embedding = candidate_pairs(items, runner.semantic_router, dedup_threshold)
+        embedding['seconds'] = time.perf_counter() - tick
+        runner.progress(f'{len(items)} notes; {len(pairs)} cross-section candidate pairs')
+        request = edit_request(items, pairs)
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty,
-                    answer_budget=FINAL_TOKEN_BUDGET if replay_reports is not None else None)
+                    answer_budget=FINAL_TOKEN_BUDGET if replay_reports is not None and dedup_threshold is None else None)
+    if dedup_threshold is not None:
+        answer, audit = apply_edits(items, answer)
+        consolidation['deduplication'] = dict(items=items, candidate_pairs=pairs,
+            embedding=embedding, threshold=dedup_threshold, **audit)
     return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),
         transcript_tokens=transcript_tokens, target_specialist_parts=parts, actual_specialist_windows=len(windows),
         reports=reports, windows=windows, stages=stages, thinking_outputs=thinking_outputs,
