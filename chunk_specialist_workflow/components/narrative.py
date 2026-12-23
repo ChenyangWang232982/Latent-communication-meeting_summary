@@ -13,8 +13,7 @@ LOCAL_REQUEST = (
 )
 
 
-def summary_request(reports):
-    return (
+NARRATIVE_TASK = (
         'Write a concise, coherent narrative summary of the meeting in the source language. '
         'Trace the main discussion in chronological order, from its purpose through important '
         'developments to the latest supported outcomes and next steps. Include consequential '
@@ -23,11 +22,20 @@ def summary_request(reports):
         'When a later decision supersedes an earlier proposal concerning the same object and property, '
         'present the latest supported status while preserving the reasoning or conditions needed to '
         'understand the change. Similarity or later mention alone does not establish a change. '
+)
+NARRATIVE_OUTPUT = (
+    'Preserve explicit uncertainty and avoid unsupported claims. Return only natural-language prose, '
+    'without section headings, bullet lists, structured fields or a verification note.'
+)
+DIRECT_NARRATIVE_REQUEST = NARRATIVE_TASK + 'Use the full meeting transcript as source evidence. ' + NARRATIVE_OUTPUT
+
+
+def summary_request(reports):
+    return (
+        NARRATIVE_TASK +
         'The selected source context is authoritative; the local summaries below are unverified notes. '
         'They are ordered by primary window. Supplementary blocks may come from earlier or later '
-        'points, so use actual source order to resolve revisions. Preserve explicit uncertainty and '
-        'avoid unsupported claims. Return only natural-language prose, without section headings, '
-        'bullet lists, structured fields or a verification note.\n'
+        'points, so use actual source order to resolve revisions. ' + NARRATIVE_OUTPUT + '\n'
         'BEGIN CHRONOLOGICAL LOCAL SUMMARIES\n' +
         json.dumps(reports, ensure_ascii=False) + '\nEND CHRONOLOGICAL LOCAL SUMMARIES'
     )

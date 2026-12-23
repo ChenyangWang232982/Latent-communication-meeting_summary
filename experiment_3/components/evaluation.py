@@ -86,6 +86,9 @@ def comparable_settings(workflow, direct):
             'summary_thinking', 'top_k', 'repetition_penalty', 'fp32_lm_head')
     different = {key: [workflow['config'].get(key), direct['config'].get(key)] for key in keys
                  if workflow['config'].get(key) != direct['config'].get(key)}
+    if workflow['config'].get('narrative_summary', False) != direct['config'].get('narrative_summary', False):
+        different['narrative_summary'] = [workflow['config'].get('narrative_summary', False),
+                                          direct['config'].get('narrative_summary', False)]
     if different:
         raise ValueError(f'Model/final-generation settings differ: {different}')
 

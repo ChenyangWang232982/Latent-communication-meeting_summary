@@ -66,6 +66,21 @@ class DirectGenerationTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'before EOS'):
                 runner.run_direct(MeetingRecord('a','Alice: hello','summary','hello'))
 
+    def test_narrative_direct_uses_full_transcript_and_shared_prose_task(self):
+        from chunk_specialist_workflow.components.narrative import DIRECT_NARRATIVE_REQUEST, NARRATIVE_TASK, summary_request
+        runner = self.runner(False)
+        source = 'Alice: The first plan was proposed.\nBob: The second plan was approved.'
+        record = MeetingRecord('a', source, 'summary', 'The second plan was approved.')
+        with patch('experiment_2.components.generation.generate', return_value=(
+                'The team approved the second plan.', 8, False, {'answer_tokens': 7, 'terminal_tokens': 1})) as generate:
+            result = runner.run_direct(record, narrative_summary=True)
+        self.assertEqual(runner.tokenizer.messages[-1]['content'], DIRECT_NARRATIVE_REQUEST)
+        self.assertIn(NARRATIVE_TASK, summary_request([]))
+        self.assertIn(source, runner.tokenizer.messages[1]['content'])
+        self.assertIsNone(generate.call_args.args[2])
+        self.assertEqual(result['answers'][VARIANT], 'The team approved the second plan.')
+        self.assertTrue(arguments(['--input', 'test.jsonl', '--narrative-summary']).narrative_summary)
+
 
 class FakeRunner:
     loads=0

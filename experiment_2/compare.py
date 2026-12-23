@@ -62,6 +62,9 @@ def compare(run_dir, workflow_run, *, workflow_variant='chunk_kv', direct_evalua
     final_keys=('model','seed','summary_seed','summary_temperature','summary_top_p','summary_thinking',
                 'top_k','repetition_penalty','fp32_lm_head')
     mismatches={k:[dm['config'][k],wm['config'].get(k)] for k in final_keys if dm['config'][k]!=wm['config'].get(k)}
+    if dm['config'].get('narrative_summary', False) != wm['config'].get('narrative_summary', False):
+        mismatches['narrative_summary'] = [dm['config'].get('narrative_summary', False),
+                                           wm['config'].get('narrative_summary', False)]
     if mismatches:
         raise ValueError(f'Model/final-generation settings differ: {mismatches}')
     workflow={}

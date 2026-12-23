@@ -43,7 +43,8 @@ def write_reports(folder, completed, failures, planned):
                   planned_samples=planned, completed_samples=len(completed), failed_samples=len(failures),
                   failure_ids=[s['id'] for s in failures], overall=summarize(completed), length_groups=groups,
                   notes=[
-                    'Same shared SYSTEM and SUMMARY_REQUEST; no local reports, selection, embedding, or independent review.',
+                    'Shared system and structured or narrative summary request (mode recorded in run manifest); '
+                    'no local reports, selection, embedding, or independent review.',
                     'The complete chat prompt is counted once in receiver_prompt_tokens; source_prefill_tokens is zero to prevent double counting.',
                     'Reasoning, delimiter and EOS tokens are included in output events; only the final answer is quality-scored.',
                     'CUDA peaks include the generation model and this single prompt cache; no embedding model or separate immutable source cache is resident.',

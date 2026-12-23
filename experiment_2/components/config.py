@@ -19,6 +19,7 @@ class DirectConfig:
     top_k: int = 0
     repetition_penalty: float = 1.0
     fp32_lm_head: bool = False
+    narrative_summary: bool = False
 
 
 def arguments(argv=None):
@@ -35,6 +36,8 @@ def arguments(argv=None):
     parser.add_argument('--summary-temperature', type=float, default=0.3)
     parser.add_argument('--summary-top-p', type=float, default=0.9)
     parser.add_argument('--summary-thinking', action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument('--narrative-summary', action='store_true',
+                        help='Generate a chronological natural-language summary')
     parser.add_argument('--top-k', type=int, default=0)
     parser.add_argument('--repetition-penalty', type=float, default=1.0)
     parser.add_argument('--fp32-lm-head', action='store_true')

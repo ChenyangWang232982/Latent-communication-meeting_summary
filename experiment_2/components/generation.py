@@ -6,6 +6,7 @@ from receiver_kv_workflow.prompts import SUMMARY_REQUEST
 from receiver_kv_workflow.cache import generate
 from chunk_specialist_workflow.components.generation import suffix
 from chunk_specialist_workflow.components.thinking import split_thinking
+from chunk_specialist_workflow.components.narrative import DIRECT_NARRATIVE_REQUEST
 from .config import VARIANT
 
 
@@ -15,11 +16,14 @@ class DirectSummaryRunner(ReceiverKVRunner):
         # ReceiverKVRunner.run(): no source selector, embedding, or specialist runs.
         super().__init__(ReceiverKVConfig(**asdict(config)), progress=progress)
 
-    def run_direct(self, record, *, on_progress=None, on_generation=None):
+    def run_direct(self, record, *, on_progress=None, on_generation=None, narrative_summary=None):
         self._sync()
         started = time.perf_counter()
         raw_tokens = len(self.tokenizer.encode(record.context, add_special_tokens=False))
-        ids = suffix(self.tokenizer, record.context, [], SUMMARY_REQUEST,
+        narrative = (getattr(self.config, 'narrative_summary', False) if narrative_summary is None
+                     else narrative_summary)
+        request = DIRECT_NARRATIVE_REQUEST if narrative else SUMMARY_REQUEST
+        ids = suffix(self.tokenizer, record.context, [], request,
                      enable_thinking=self.config.summary_thinking)
         generated_ids = []
         self.torch.manual_seed(self.config.summary_seed)
