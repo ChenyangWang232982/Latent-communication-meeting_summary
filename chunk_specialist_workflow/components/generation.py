@@ -6,7 +6,7 @@ from receiver_kv_workflow.prompts import SYSTEM, SUMMARY_REQUEST, selected_evide
 from receiver_kv_workflow.cache import generate, select_cache, size_bytes
 from .windows import selected_windows, target_parts
 from .thinking import split_thinking
-from .consolidation import organize_reports, role_request
+from .consolidation import FINAL_TOKEN_BUDGET, ROLE_TOKEN_BUDGETS, organize_reports, role_request
 
 
 def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
@@ -35,7 +35,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                        parts, runner.config.specialist_overlap))
     stages, reports, thinking_outputs = {}, [], {}
 
-    def decode(stage, request, positions, seed, temperature, top_p, penalty):
+    def decode(stage, request, positions, seed, temperature, top_p, penalty, answer_budget=None):
         thinking = (stage.endswith('chunk_summary') or stage.startswith('consolidate_')) and runner.config.summary_thinking
         if communication == 'text':
             excerpts, _, _ = selected_evidence_excerpts(runner.tokenizer, transcript, positions)
@@ -74,6 +74,10 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
             source_text_bytes=len(excerpts.encode('utf-8')) if communication == 'text' else 0,
             seconds=time.perf_counter()-tick, seed=seed, temperature=temperature, top_p=top_p,
             repetition_penalty=penalty, thinking_enabled=thinking)
+        if answer_budget is not None:
+            answer_tokens = counts.get('answer_tokens')
+            stages[stage].update(answer_token_target=answer_budget,
+                answer_target_exceeded=answer_tokens > answer_budget if answer_tokens is not None else None)
         if cap_hit:
             raise RuntimeError(f'{stage}: model context exhausted before EOS')
         return answer
@@ -119,7 +123,8 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         for role, local_notes in organized.items():
             integrated[role] = decode(f'consolidate_{role}', role_request(role, local_notes),
                 selected, runner.config.summary_seed, runner.config.summary_temperature,
-                runner.config.summary_top_p, runner.config.repetition_penalty)
+                runner.config.summary_top_p, runner.config.repetition_penalty,
+                answer_budget=ROLE_TOKEN_BUDGETS[role])
         consolidation = dict(organized=organized, integrated=integrated)
         payload = json.dumps(integrated, ensure_ascii=False)
         order = 'They are integrated by meeting-summary section'
@@ -149,14 +154,21 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
     if replay_reports is not None:
         request += ('\nCombine the four integrated sections into one coherent summary. '
                     'Retain supported details and reconcile cross-section conflicts against the source. '
-                    'Do not treat an integration agent\'s categorization as evidence of agreement.')
+                    'Do not treat an integration agent\'s categorization as evidence of agreement. '
+                    f'Limit the final answer to about {FINAL_TOKEN_BUDGET} tokens, excluding reasoning. '
+                    'Use four required headings and a flat bullet list under each. Keep context brief. '
+                    'Combine related items and use one concise sentence per bullet where possible. '
+                    'Prioritize final decisions, assigned tasks, owners, deadlines and genuine unresolved '
+                    'dependencies. Keep supporting rationale only when needed. Do not copy entire integrated '
+                    'sections or repeat a decision as an unresolved issue unless a distinct dependency remains.')
     elif semantic_context:
         ordering = 'Window numbers indicate primary order' if grouped else 'Reports are ordered by their primary windows'
         request += (f'\n{ordering}, but supplementary evidence can come '
                     'from earlier or later source blocks. Use source order, not report order alone, '
                     'when interpreting revisions. Block IDs are provenance hints, not verified citations.')
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
-                    runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
+                    runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty,
+                    answer_budget=FINAL_TOKEN_BUDGET if replay_reports is not None else None)
     return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),
         transcript_tokens=transcript_tokens, target_specialist_parts=parts, actual_specialist_windows=len(windows),
         reports=reports, windows=windows, stages=stages, thinking_outputs=thinking_outputs,

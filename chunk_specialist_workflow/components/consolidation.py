@@ -14,6 +14,14 @@ ROLE_INSTRUCTIONS = {
                    'evidence. Preserve outstanding disagreement, conditions and dependencies.',
 }
 
+ROLE_TOKEN_BUDGETS = {
+    'context': 150,
+    'decisions': 300,
+    'actions': 220,
+    'open_issues': 200,
+}
+FINAL_TOKEN_BUDGET = 800
+
 HEADINGS = {
     'context': 'context', 'key context': 'context',
     'decisions': 'decisions', 'decision': 'decisions',
@@ -66,6 +74,10 @@ def role_request(role, reports):
         'Use the actual source order to resolve revisions. Repetition and recency alone do not prove consensus. '
         'Preserve names, quantities, units, dates, time ranges, negations, owners and conditions when supported. '
         'Merge redundant facts while keeping distinct details. Write concise integrated notes in the source '
-        'language. Return only this section; do not generate other sections.\n'
+        f'language. Limit the final answer to about {ROLE_TOKEN_BUDGETS[role]} tokens, excluding reasoning. '
+        'Use a flat bullet list, one bullet per distinct item. Combine a revision and its latest status '
+        'in the same bullet. Prioritize material outcomes, commitments and unresolved dependencies. '
+        'Avoid subheadings, introductions, conclusions, repeated background and separate revision lists. '
+        'Return only this section.\n'
         'BEGIN LOCAL NOTES\n' + json.dumps(reports, ensure_ascii=False) + '\nEND LOCAL NOTES'
     )

@@ -65,7 +65,8 @@ class CompressionTest(unittest.TestCase):
             _tensor=lambda x: x, context_limit=10000)
         with patch.object(generation, 'select_cache', return_value=[]) as select, \
              patch.object(generation, 'suffix', return_value=[4]) as suffix, \
-             patch.object(generation, 'generate', return_value=('integrated', 2, False, {})) as decode:
+             patch.object(generation, 'generate', return_value=('integrated', 302, False,
+                 {'answer_tokens': 301, 'terminal_tokens': 1})) as decode:
             answer, detail = generation.run_specialists(
                 runner, 'source', [0, 1, 2], [], [0, 2], 'cache', [],
                 transcript_tokens=3, semantic_context=True, replay_reports=self.reports)
@@ -76,6 +77,10 @@ class CompressionTest(unittest.TestCase):
         self.assertNotIn('Not approved: over 40', requests[1])
         self.assertIn('Not approved: over 40', requests[2])
         self.assertIn('Combine the four integrated sections', requests[-1])
+        self.assertIn('300 tokens', requests[1])
+        self.assertIn('800 tokens', requests[-1])
+        self.assertTrue(detail['stages']['consolidate_decisions']['answer_target_exceeded'])
+        self.assertFalse(detail['stages']['chunk_summary']['answer_target_exceeded'])
         self.assertEqual(list(detail['stages']), [
             'consolidate_context', 'consolidate_decisions', 'consolidate_actions',
             'consolidate_open_issues', 'chunk_summary'])

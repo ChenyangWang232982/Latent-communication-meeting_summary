@@ -55,6 +55,8 @@ def replay(runner, case, dest, modes, threshold):
         stage = detail['stages']['chunk_summary']
         stats.update(stage)
         stats.update(
+            final_answer_tokens=stage['generation_counts']['answer_tokens'],
+            total_answer_tokens=sum(s['generation_counts']['answer_tokens'] for s in detail['stages'].values()),
             total_prompt_tokens=sum(s['prompt_tokens'] for s in detail['stages'].values()),
             total_output_tokens=sum(s['output_tokens'] for s in detail['stages'].values()),
             total_kv_position_events=sum(s['source_kv_positions'] for s in detail['stages'].values()),
@@ -100,7 +102,8 @@ def run(args):
              'prompt_tokens, source_kv_positions, output_tokens and seconds refer to final synthesis. '
              'Total columns include all replay generation stages; shared source prefill is excluded.']
     if pairs:
-        keys = ['prompt_tokens', 'source_kv_positions', 'output_tokens', 'preparation_seconds', 'seconds',
+        keys = ['prompt_tokens', 'source_kv_positions', 'output_tokens', 'final_answer_tokens',
+                'total_answer_tokens', 'preparation_seconds', 'seconds',
                 'total_prompt_tokens', 'total_output_tokens', 'total_kv_position_events', 'total_replay_seconds']
         if all('rouge_l_f1' in p[args.modes[0]] for p in pairs):
             keys.extend(['rouge_1_f1', 'rouge_2_f1', 'rouge_l_f1'])
