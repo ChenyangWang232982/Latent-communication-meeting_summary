@@ -1,4 +1,4 @@
-"""Compare saved V3 specialist reports using one-shot and incremental synthesis."""
+"""Compare saved V3 selections using original, incremental and narrative summaries."""
 import argparse
 import gc
 import json
@@ -53,7 +53,8 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3):
 
         answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, [],
             transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
-            replay_reports=reports, incremental=mode == 'incremental',
+            replay_reports=None if mode in ('narrative', 'structured') else reports,
+            incremental=mode == 'incremental', narrative_summary=mode == 'narrative',
             on_generation=live, on_state=save_state, state_target_tokens=state_target_tokens,
             incremental_batch_size=batch_size)
         (dest / f'{mode}.summary.txt').write_text(answer + '\n', encoding='utf-8')
@@ -90,8 +91,9 @@ def run(args):
     atomic_json(out / 'manifest.json', dict(source_run=str(root), cases=cases, model=identity,
         modes=args.modes, incremental_evidence='saved semantic window positions',
         state_target_tokens=args.state_target_tokens, batch_size=args.batch_size,
-        note='Same specialists and source prefill; incremental state updates use the corresponding '
-             'union of current batch window KV and reports, then render the last state. Original uses global selected KV.'))
+        note='All modes reuse the saved source selection and semantic windows. Original and incremental '
+             'reuse specialist reports. Structured and narrative regenerate their own specialist reports '
+             'and perform one global selected-KV synthesis.'))
     print('Output:', out, flush=True)
     completed = []
     for index, sample_id in cases:
@@ -108,9 +110,10 @@ def run(args):
             gc.collect()
             if runner.device.type == 'cuda':
                 runner.torch.cuda.empty_cache()
-    lines = [f'Completed: {len(completed)}/{len(cases)}. Saved specialists reused.',
-             'Totals refer to all replay stages; shared source prefill is excluded from replay seconds '
-             'and token events. ROUGE measures reference similarity.']
+    lines = [f'Completed: {len(completed)}/{len(cases)}. Saved source selection reused.',
+             'Totals refer to all executed generation stages; shared source prefill is excluded from replay '
+             'seconds and token events. Structured and narrative include regenerated specialists; '
+             'original and incremental reuse them. ROUGE measures reference similarity.']
     if completed:
         keys = ['stages', 'prompt_tokens', 'output_tokens', 'kv_position_events',
                 'final_answer_tokens', 'replay_seconds']
@@ -132,7 +135,7 @@ if __name__ == '__main__':
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/incremental_replay'))
     parser.add_argument('--sample-id')
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
-    parser.add_argument('--modes', nargs='+', choices=('original', 'incremental'),
+    parser.add_argument('--modes', nargs='+', choices=('original', 'incremental', 'structured', 'narrative'),
                         default=['original', 'incremental'])
     parser.add_argument('--state-target-tokens', type=int, default=800,
                         help='Soft prompt target for the rendered incremental state')

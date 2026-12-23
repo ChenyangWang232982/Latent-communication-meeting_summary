@@ -1,0 +1,33 @@
+"""Chronological prose prompts for the narrative summary experiment."""
+import json
+
+
+LOCAL_REQUEST = (
+    'Summarize the main discussion in this window as one concise paragraph in the source language. '
+    'Follow the original order of the discussion and connect related events. '
+    'Preserve important proposals, changes, outcomes, explicit commitments and constraints, '
+    'including names, quantities and deadlines when they matter. Distinguish proposals and '
+    'provisional preferences from agreed decisions. Integrate repeated information. '
+    'The window may contain only part of the meeting, so do not claim a meeting-wide outcome '
+    'without evidence. Return prose only, without headings, bullets, JSON or a list of categories.'
+)
+
+
+def summary_request(reports):
+    return (
+        'Write a concise, coherent narrative summary of the meeting in the source language. '
+        'Trace the main discussion in chronological order, from its purpose through important '
+        'developments to the latest supported outcomes and next steps. Include consequential '
+        'decisions, commitments, owners, quantities, deadlines, conditions and remaining disagreements '
+        'within the narrative as appropriate. Prioritize material information and combine repetition. '
+        'When a later decision supersedes an earlier proposal concerning the same object and property, '
+        'present the latest supported status while preserving the reasoning or conditions needed to '
+        'understand the change. Similarity or later mention alone does not establish a change. '
+        'The selected source context is authoritative; the local summaries below are unverified notes. '
+        'They are ordered by primary window. Supplementary blocks may come from earlier or later '
+        'points, so use actual source order to resolve revisions. Preserve explicit uncertainty and '
+        'avoid unsupported claims. Return only natural-language prose, without section headings, '
+        'bullet lists, structured fields or a verification note.\n'
+        'BEGIN CHRONOLOGICAL LOCAL SUMMARIES\n' +
+        json.dumps(reports, ensure_ascii=False) + '\nEND CHRONOLOGICAL LOCAL SUMMARIES'
+    )

@@ -22,6 +22,8 @@ def add_workflow_arguments(parser):
     parser.add_argument('--specialist-repetition-penalty', type=float, default=1.1)
     parser.add_argument('--summary-thinking', action=argparse.BooleanOptionalAction, default=True,
                         help='Thinking only at final synthesis, identically in both variants')
+    parser.add_argument('--narrative-summary', action='store_true',
+                        help='Generate chronological prose at each specialist and final synthesis')
     parser.add_argument('--summary-seed', type=int, default=42)
     parser.add_argument('--summary-temperature', type=float, default=0.3)
     parser.add_argument('--summary-top-p', type=float, default=0.9)

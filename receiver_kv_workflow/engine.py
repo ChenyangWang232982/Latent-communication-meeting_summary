@@ -34,6 +34,7 @@ class ReceiverKVConfig:
     specialist_top_p: float = 0.9
     specialist_repetition_penalty: float = 1.1
     summary_thinking: bool = True
+    narrative_summary: bool = False
 
 
 class ReceiverKVRunner:

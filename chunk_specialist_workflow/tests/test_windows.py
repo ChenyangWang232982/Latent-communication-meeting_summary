@@ -6,6 +6,36 @@ from chunk_specialist_workflow.components.windows import selected_windows, targe
 
 
 class ChunkSpecialistTest(unittest.TestCase):
+    def test_narrative_specialists_and_final_use_chronological_prose(self):
+        import torch
+        from receiver_kv_workflow.engine import ReceiverKVConfig
+        from chunk_specialist_workflow.components.generation import run_specialists
+        runner = SimpleNamespace(model=object(), tokenizer=object(), torch=torch,
+            config=ReceiverKVConfig(summary_thinking=False, narrative_summary=True),
+            context_limit=100, progress=lambda _: None, _sync=lambda: None,
+            _tensor=lambda ids: torch.tensor([ids]))
+        windows = [dict(positions=[0, 1], primary_block_ids=[0], supplement_block_ids=[1]),
+                   dict(positions=[0, 2], primary_block_ids=[1], supplement_block_ids=[0])]
+        outputs = [(answer, 2, False, dict(answer_tokens=1, terminal_tokens=1)) for answer in
+                   ('Early prose summary', 'Later prose summary', 'Final narrative')]
+        target = 'chunk_specialist_workflow.components.generation.'
+        with patch(target+'suffix', return_value=[9]) as suffix, \
+             patch(target+'generate', side_effect=outputs) as generate, \
+             patch(target+'select_cache', return_value=[]) as select:
+            answer, result = run_specialists(runner, 'source', [0, 1, 2], [0], [0, 1, 2],
+                object(), [], transcript_tokens=2048, windows=windows, semantic_context=True)
+        requests = [call.args[3] for call in suffix.call_args_list]
+        self.assertIn('one concise paragraph', requests[0])
+        self.assertNotIn('under Context, Decisions, Actions', requests[0])
+        self.assertIn('window 1 of 2', requests[0])
+        self.assertIn('window 2 of 2', requests[1])
+        self.assertIn('chronological order', requests[-1])
+        self.assertLess(requests[-1].index('Early prose summary'), requests[-1].index('Later prose summary'))
+        self.assertEqual([call.args[1] for call in select.call_args_list], [[0, 1], [0, 2], [0, 1, 2]])
+        self.assertEqual(generate.call_count, 3)
+        self.assertEqual(answer, 'Final narrative')
+        self.assertEqual(result['reports'][0]['supplement_block_ids'], [1])
+
     def test_text_control_uses_identical_windows_requests_and_decoding_without_source_cache(self):
         import torch
         from receiver_kv_workflow.engine import ReceiverKVConfig

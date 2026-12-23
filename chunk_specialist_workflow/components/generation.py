@@ -7,6 +7,7 @@ from receiver_kv_workflow.cache import generate, select_cache, size_bytes
 from .windows import selected_windows, target_parts
 from .thinking import split_thinking
 from .incremental import empty_state, parse_state, render_state, update_request
+from .narrative import LOCAL_REQUEST, summary_request
 
 
 def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
@@ -24,7 +25,7 @@ def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
 def run_specialists(runner, transcript, prefix, protected, selected, source, blocks, *, on_generation=None,
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
                     semantic_context=False, replay_reports=None, incremental=False, on_state=None,
-                    state_target_tokens=800, incremental_batch_size=3):
+                    state_target_tokens=800, incremental_batch_size=3, narrative_summary=None):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -33,6 +34,8 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         windows = list(selected_windows(blocks, selected, protected,
                        parts, runner.config.specialist_overlap))
     stages, reports, thinking_outputs = {}, [], {}
+    narrative = (getattr(runner.config, 'narrative_summary', False) if narrative_summary is None
+                 else narrative_summary)
 
     def decode(stage, request, positions, seed, temperature, top_p, penalty):
         thinking = (stage.endswith('chunk_summary') or stage.startswith('summary_update_')) and runner.config.summary_thinking
@@ -92,6 +95,10 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
             'This is local evidence: do not assert the final meeting-wide outcome from this window alone. '
             'Keep consequential details and uncertainty; do not invent follow-up tasks. '
             'Use the source language. Return notes only, without JSON or evidence ID lists.')
+        if narrative:
+            request = (
+                f'You are the independent specialist for window {index+1} of {len(windows)}, in meeting order. '
+                'Only the supplied source context is available; gaps may omit other discussions. ' + LOCAL_REQUEST)
         if semantic_context:
             request += (
                 '\nPrimary window source block IDs: ' + json.dumps(window['primary_block_ids']) +
@@ -172,6 +179,8 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         request += ('\nReports are ordered by their primary windows, but supplementary evidence can come '
                     'from earlier or later source blocks. Use source order, not report order alone, '
                     'when interpreting revisions. Block IDs are provenance hints, not verified citations.')
+    if narrative:
+        request = summary_request(reports)
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
     return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),
