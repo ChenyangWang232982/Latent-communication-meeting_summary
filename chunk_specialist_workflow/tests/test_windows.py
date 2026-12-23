@@ -6,6 +6,32 @@ from chunk_specialist_workflow.components.windows import selected_windows, targe
 
 
 class ChunkSpecialistTest(unittest.TestCase):
+    def test_global_knowledge_uses_full_source_and_is_shared_with_all_agents(self):
+        import torch
+        from receiver_kv_workflow.engine import ReceiverKVConfig
+        from chunk_specialist_workflow.components.generation import run_specialists
+        runner = SimpleNamespace(model=object(), tokenizer=object(), torch=torch,
+            config=ReceiverKVConfig(summary_thinking=False), context_limit=100,
+            progress=lambda _: None, _sync=lambda: None, _tensor=lambda ids: torch.tensor([ids]))
+        windows = [dict(positions=[0, 2], primary_block_ids=[1], supplement_block_ids=[])]
+        outputs = [(answer, 2, False, dict(answer_tokens=1, terminal_tokens=1)) for answer in
+                   ('Shape alternatives are mutually exclusive.', 'Local prose.', 'Final prose.')]
+        target = 'chunk_specialist_workflow.components.generation.'
+        with patch(target+'suffix', return_value=[9]) as suffix, \
+             patch(target+'generate', side_effect=outputs) as generate, \
+             patch(target+'select_cache', return_value=[]) as select:
+            answer, result = run_specialists(runner, 'source', [0, 1, 2], [0], [0, 2],
+                object(), [], transcript_tokens=3, windows=windows, semantic_context=True,
+                narrative_summary=True, global_knowledge=True)
+        requests = [call.args[3] for call in suffix.call_args_list]
+        self.assertIn('Read the complete meeting', requests[0])
+        self.assertIn('Shape alternatives are mutually exclusive.', requests[1])
+        self.assertIn('Shape alternatives are mutually exclusive.', requests[2])
+        self.assertEqual([call.args[1] for call in select.call_args_list], [[0, 1, 2], [0, 2], [0, 2]])
+        self.assertEqual(generate.call_count, 3)
+        self.assertEqual(answer, 'Final prose.')
+        self.assertEqual(result['global_knowledge'], 'Shape alternatives are mutually exclusive.')
+
     def test_narrative_specialists_and_final_use_chronological_prose(self):
         import torch
         from receiver_kv_workflow.engine import ReceiverKVConfig

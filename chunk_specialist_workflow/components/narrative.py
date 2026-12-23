@@ -3,6 +3,31 @@ import json
 from .final_evidence import evidence_line
 
 
+KNOWLEDGE_REQUEST = (
+    'Read the complete meeting to create a compact contextual reference for agents that will '
+    'later read individual windows. Identify the main meeting objective, participants and roles, '
+    'core objects and their aliases, important attributes and alternative values, constraints, '
+    'dependencies and relationships between choices that recur across the meeting. '
+    'Identify competing alternatives for the same object and attribute when supported by the source, '
+    'and distinguish them from compatible features or alternatives for different variants. '
+    'Where essential for understanding a topic, briefly note explicit early-to-late changes in '
+    'the selected option and whether the outcome is provisional or confirmed. '
+    'This is a contextual reference, not the final meeting summary. Omit incidental discussion and '
+    'unsupported assumptions. Use concise notes in the source language, aiming for about 300 tokens.'
+)
+
+
+def knowledge_context(knowledge):
+    return (
+        '\nThe following shared orientation notes were produced from the complete meeting. '
+        'Use them to interpret entities, alternatives, references and relationships. Treat them as '
+        'unverified context; the source evidence determines what was actually said and decided. '
+        'For a local summary, keep the focus on the primary window and distinguish information '
+        'coming from other times in the meeting.\nBEGIN SHARED CONTEXT\n' +
+        knowledge + '\nEND SHARED CONTEXT'
+    )
+
+
 LOCAL_REQUEST = (
     'Summarize the main discussion in this window as one concise paragraph in the source language. '
     'Follow the original order of the discussion and connect related events. '

@@ -7,7 +7,7 @@ from receiver_kv_workflow.cache import generate, select_cache, size_bytes
 from .windows import selected_windows, target_parts
 from .thinking import split_thinking
 from .incremental import empty_state, parse_state, render_state, update_request
-from .narrative import LOCAL_REQUEST, summary_request
+from .narrative import KNOWLEDGE_REQUEST, LOCAL_REQUEST, knowledge_context, summary_request
 from .final_evidence import retrieve_evidence
 
 
@@ -27,7 +27,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
                     semantic_context=False, replay_reports=None, incremental=False, on_state=None,
                     state_target_tokens=800, incremental_batch_size=3, narrative_summary=None,
-                    final_evidence_budget=None):
+                    final_evidence_budget=None, global_knowledge=False):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -82,6 +82,12 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
             raise RuntimeError(f'{stage}: model context exhausted before EOS')
         return answer
 
+    knowledge = None
+    if narrative and global_knowledge:
+        knowledge = decode('global_context', KNOWLEDGE_REQUEST, list(range(len(prefix))),
+            runner.config.summary_seed, runner.config.specialist_temperature,
+            runner.config.specialist_top_p, runner.config.specialist_repetition_penalty)
+
     for index, window in enumerate(windows if replay_reports is None else []):
         stage = f'chunk_specialist_{index:03d}'
         if communication == 'text':
@@ -111,6 +117,8 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 'the evidence supports that change. Do not treat an earlier primary window as the latest '
                 'source position when it includes later supplementary evidence. '
                 'Report consequential revisions with their source order when clear.')
+        if knowledge is not None:
+            request += knowledge_context(knowledge)
         answer = decode(stage, request, window['positions'], runner.config.seed+index,
                         runner.config.specialist_temperature, runner.config.specialist_top_p,
                         runner.config.specialist_repetition_penalty)
@@ -190,6 +198,8 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
             runner.progress(f'Final evidence: {len(evidence["evidence"])} blocks, '
                             f'{evidence["text_tokens"]} text tokens')
         request = summary_request(reports, evidence['evidence'] if evidence is not None else None)
+        if knowledge is not None:
+            request += knowledge_context(knowledge)
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
     return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),
@@ -197,4 +207,5 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         reports=reports, windows=windows, stages=stages, thinking_outputs=thinking_outputs,
         pipeline_seconds=time.perf_counter()-started,
         text_payload_bytes=len(json.dumps(reports, ensure_ascii=False).encode('utf-8')),
-        **({'final_evidence': evidence} if evidence is not None else {}))
+        **({'final_evidence': evidence} if evidence is not None else {}),
+        **({'global_knowledge': knowledge} if knowledge is not None else {}))

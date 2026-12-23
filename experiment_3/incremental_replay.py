@@ -79,17 +79,21 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
                 runner.semantic_router = SemanticRouter(runner.config.embedding_model, str(runner.device))
             answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, blocks,
                 transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
-                replay_reports=None if mode in ('narrative', 'structured', 'narrative_evidence') else reports,
-                incremental=mode == 'incremental', narrative_summary=mode in ('narrative', 'narrative_evidence'),
+                replay_reports=None if mode in ('narrative', 'structured', 'narrative_evidence', 'narrative_knowledge') else reports,
+                incremental=mode == 'incremental',
+                narrative_summary=mode in ('narrative', 'narrative_evidence', 'narrative_knowledge'),
                 on_generation=live, on_state=save_state, state_target_tokens=state_target_tokens,
                 incremental_batch_size=batch_size,
-                final_evidence_budget=evidence_budget if mode == 'narrative_evidence' else None)
+                final_evidence_budget=evidence_budget if mode == 'narrative_evidence' else None,
+                global_knowledge=mode == 'narrative_knowledge')
             source_prefill_tokens = len(prefix)
         (dest / f'{mode}.summary.txt').write_text(answer + '\n', encoding='utf-8')
         atomic_json(dest / f'{mode}.detail.json', detail)
         evidence = detail.get('final_evidence', {})
         if evidence:
             atomic_json(dest / f'{mode}.evidence.json', evidence)
+        if 'global_knowledge' in detail:
+            (dest / f'{mode}.knowledge.txt').write_text(detail['global_knowledge'] + '\n', encoding='utf-8')
         stages = list(detail['stages'].values())
         stats = dict(stages=len(stages), shared_prefill_seconds=prefill_seconds,
             prompt_tokens=sum(s['prompt_tokens'] for s in stages),
@@ -134,7 +138,8 @@ def run(args):
         note='Workflow modes reuse the saved source selection and semantic windows. Original and incremental '
              'reuse specialist reports. Structured and narrative regenerate their own specialist reports '
              'and perform one global selected-KV synthesis. Narrative evidence additionally retrieves '
-             'selected original speaker excerpts for the final request. Direct narrative uses the full transcript.'))
+             'selected original speaker excerpts for the final request. Narrative knowledge adds a '
+             'full-source contextual reference shared by specialists and synthesis. Direct narrative uses the full transcript.'))
     print('Output:', out, flush=True)
     completed = []
     for index, sample_id in cases:
@@ -154,7 +159,7 @@ def run(args):
     lines = [f'Completed: {len(completed)}/{len(cases)}. Workflow modes reuse saved source selection.',
              'Total_input_tokens and seconds_with_prefill include source prefill once. Prompt_tokens and '
              'replay_seconds exclude separate source prefill; direct narrative counts full source in its '
-             'single prompt. Structured, narrative and narrative_evidence regenerate specialists; original and incremental '
+             'single prompt. Structured and narrative variants regenerate specialists; original and incremental '
              'reuse them. Saved selection cost is excluded. ROUGE measures reference similarity.']
     if completed:
         keys = ['stages', 'prompt_tokens', 'output_tokens', 'kv_position_events',
@@ -179,7 +184,7 @@ if __name__ == '__main__':
     parser.add_argument('--sample-id')
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
     parser.add_argument('--modes', nargs='+', choices=('original', 'incremental', 'structured', 'narrative',
-                                                     'narrative_evidence', 'direct_narrative'),
+                                                     'narrative_evidence', 'narrative_knowledge', 'direct_narrative'),
                         default=['original', 'incremental'])
     parser.add_argument('--state-target-tokens', type=int, default=800,
                         help='Soft prompt target for the rendered incremental state')
