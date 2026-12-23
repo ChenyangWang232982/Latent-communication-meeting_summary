@@ -18,10 +18,11 @@ from meeting_evaluation.records import MeetingRecord, DEFAULT_MEETING_QUESTION
 from receiver_kv_workflow.cache import forward_tokens
 from receiver_kv_workflow.engine import ReceiverKVConfig
 from receiver_kv_workflow.prompts import prompt_parts
+from receiver_kv_workflow.speaker_blocks import speaker_units
 from .random_control import read, replay_model_snapshot
 
 
-def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3):
+def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evidence_budget=1200):
     source = read(case / 'source.json')
     saved = read(case / 'semantic.specialists.json')
     selection = read(case / 'selection.json')
@@ -35,6 +36,7 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3):
     if [r['window'] for r in reports] != list(range(len(windows))) or any(
             not set(window['positions']).issubset(retained) for window in windows):
         raise ValueError('Saved report/window mapping or selection mismatch')
+    blocks = speaker_units(runner.tokenizer, transcript, prefix, protected) if 'narrative_evidence' in modes else []
     results = {}
     cache, prefill_seconds = None, 0.0
     # Direct generation runs before allocating the shared source cache.
@@ -71,15 +73,23 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3):
                 cache = forward_tokens(runner.model, runner._tensor(prefix), None, 0, logits_to_keep=1).past_key_values
                 runner._sync()
                 prefill_seconds = time.perf_counter() - start
-            answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, [],
+            if mode == 'narrative_evidence' and runner.semantic_router is None:
+                from vector.routing import SemanticRouter
+                runner.progress('loading embedding model for final evidence')
+                runner.semantic_router = SemanticRouter(runner.config.embedding_model, str(runner.device))
+            answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, blocks,
                 transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
-                replay_reports=None if mode in ('narrative', 'structured') else reports,
-                incremental=mode == 'incremental', narrative_summary=mode == 'narrative',
+                replay_reports=None if mode in ('narrative', 'structured', 'narrative_evidence') else reports,
+                incremental=mode == 'incremental', narrative_summary=mode in ('narrative', 'narrative_evidence'),
                 on_generation=live, on_state=save_state, state_target_tokens=state_target_tokens,
-                incremental_batch_size=batch_size)
+                incremental_batch_size=batch_size,
+                final_evidence_budget=evidence_budget if mode == 'narrative_evidence' else None)
             source_prefill_tokens = len(prefix)
         (dest / f'{mode}.summary.txt').write_text(answer + '\n', encoding='utf-8')
         atomic_json(dest / f'{mode}.detail.json', detail)
+        evidence = detail.get('final_evidence', {})
+        if evidence:
+            atomic_json(dest / f'{mode}.evidence.json', evidence)
         stages = list(detail['stages'].values())
         stats = dict(stages=len(stages), shared_prefill_seconds=prefill_seconds,
             prompt_tokens=sum(s['prompt_tokens'] for s in stages),
@@ -88,6 +98,10 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3):
             final_answer_tokens=len(runner.tokenizer.encode(answer, add_special_tokens=False)),
             replay_seconds=detail['pipeline_seconds'],
             total_input_tokens=source_prefill_tokens + sum(s['prompt_tokens'] for s in stages),
+            embedding_input_tokens=evidence.get('embedding_input_tokens', 0),
+            evidence_text_tokens=evidence.get('text_tokens', 0),
+            evidence_blocks=len(evidence.get('evidence', [])),
+            evidence_seconds=evidence.get('seconds', 0.0),
             seconds_with_prefill=detail['pipeline_seconds'] +
                 (prefill_seconds if mode != 'direct_narrative' else 0))
         if source.get('reference'):
@@ -108,16 +122,19 @@ def run(args):
     runtime = read(root / 'runtime.json') if (root / 'runtime.json').exists() else {}
     config = ReceiverKVConfig(**manifest['config'])
     model, identity = replay_model_snapshot(config.model, runtime.get('model_revision'))
-    config = replace(config, model=model, device=args.device, vector_routing=False)
+    config = replace(config, model=model, device=args.device, vector_routing=False,
+                     embedding_model=args.embedding_model)
     runner = DirectSummaryRunner(config, progress=lambda s: print(s, flush=True))
     out = args.output_dir / datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     out.mkdir(parents=True)
     atomic_json(out / 'manifest.json', dict(source_run=str(root), cases=cases, model=identity,
         modes=args.modes, incremental_evidence='saved semantic window positions',
         state_target_tokens=args.state_target_tokens, batch_size=args.batch_size,
+        evidence_budget=args.evidence_budget, embedding_model=config.embedding_model,
         note='Workflow modes reuse the saved source selection and semantic windows. Original and incremental '
              'reuse specialist reports. Structured and narrative regenerate their own specialist reports '
-             'and perform one global selected-KV synthesis. Direct narrative uses the full transcript.'))
+             'and perform one global selected-KV synthesis. Narrative evidence additionally retrieves '
+             'selected original speaker excerpts for the final request. Direct narrative uses the full transcript.'))
     print('Output:', out, flush=True)
     completed = []
     for index, sample_id in cases:
@@ -126,7 +143,7 @@ def run(args):
         try:
             with runner.torch.inference_mode():
                 completed.append(replay(runner, root / dest.name, dest, args.modes,
-                                        args.state_target_tokens, args.batch_size))
+                                        args.state_target_tokens, args.batch_size, args.evidence_budget))
         except Exception as exc:
             atomic_json(dest / 'failure.json', dict(error_type=type(exc).__name__, error=str(exc)))
             print(f'{sample_id}: {exc}', flush=True)
@@ -137,11 +154,12 @@ def run(args):
     lines = [f'Completed: {len(completed)}/{len(cases)}. Workflow modes reuse saved source selection.',
              'Total_input_tokens and seconds_with_prefill include source prefill once. Prompt_tokens and '
              'replay_seconds exclude separate source prefill; direct narrative counts full source in its '
-             'single prompt. Structured and narrative regenerate specialists; original and incremental '
+             'single prompt. Structured, narrative and narrative_evidence regenerate specialists; original and incremental '
              'reuse them. Saved selection cost is excluded. ROUGE measures reference similarity.']
     if completed:
         keys = ['stages', 'prompt_tokens', 'output_tokens', 'kv_position_events',
-                'final_answer_tokens', 'replay_seconds', 'total_input_tokens', 'seconds_with_prefill']
+                'final_answer_tokens', 'replay_seconds', 'total_input_tokens', 'seconds_with_prefill',
+                'embedding_input_tokens', 'evidence_text_tokens', 'evidence_blocks', 'evidence_seconds']
         if all('rouge_l_f1' in pair[args.modes[0]] for pair in completed):
             keys.extend(['rouge_1_f1', 'rouge_2_f1', 'rouge_l_f1'])
         lines.append('mode | ' + ' | '.join(keys))
@@ -160,10 +178,14 @@ if __name__ == '__main__':
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/incremental_replay'))
     parser.add_argument('--sample-id')
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
-    parser.add_argument('--modes', nargs='+', choices=('original', 'incremental', 'structured', 'narrative', 'direct_narrative'),
+    parser.add_argument('--modes', nargs='+', choices=('original', 'incremental', 'structured', 'narrative',
+                                                     'narrative_evidence', 'direct_narrative'),
                         default=['original', 'incremental'])
     parser.add_argument('--state-target-tokens', type=int, default=800,
                         help='Soft prompt target for the rendered incremental state')
     parser.add_argument('--batch-size', type=int, default=3, help='Number of windows per state update')
+    parser.add_argument('--evidence-budget', type=int, default=1200,
+                        help='Final narrative evidence text token budget')
+    parser.add_argument('--embedding-model', default='Qwen/Qwen3-Embedding-0.6B')
     parser.add_argument('--device', default='cuda')
     run(parser.parse_args())

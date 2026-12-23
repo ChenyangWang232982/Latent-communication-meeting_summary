@@ -8,6 +8,7 @@ from .windows import selected_windows, target_parts
 from .thinking import split_thinking
 from .incremental import empty_state, parse_state, render_state, update_request
 from .narrative import LOCAL_REQUEST, summary_request
+from .final_evidence import retrieve_evidence
 
 
 def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
@@ -25,7 +26,8 @@ def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
 def run_specialists(runner, transcript, prefix, protected, selected, source, blocks, *, on_generation=None,
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
                     semantic_context=False, replay_reports=None, incremental=False, on_state=None,
-                    state_target_tokens=800, incremental_batch_size=3, narrative_summary=None):
+                    state_target_tokens=800, incremental_batch_size=3, narrative_summary=None,
+                    final_evidence_budget=None):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -179,12 +181,20 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         request += ('\nReports are ordered by their primary windows, but supplementary evidence can come '
                     'from earlier or later source blocks. Use source order, not report order alone, '
                     'when interpreting revisions. Block IDs are provenance hints, not verified citations.')
+    evidence = None
     if narrative:
-        request = summary_request(reports)
+        if final_evidence_budget:
+            runner.progress('Final summary semantic evidence retrieval started')
+            evidence = retrieve_evidence(runner.tokenizer, runner.semantic_router,
+                prefix, blocks, selected, reports, budget=final_evidence_budget)
+            runner.progress(f'Final evidence: {len(evidence["evidence"])} blocks, '
+                            f'{evidence["text_tokens"]} text tokens')
+        request = summary_request(reports, evidence['evidence'] if evidence is not None else None)
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
     return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),
         transcript_tokens=transcript_tokens, target_specialist_parts=parts, actual_specialist_windows=len(windows),
         reports=reports, windows=windows, stages=stages, thinking_outputs=thinking_outputs,
         pipeline_seconds=time.perf_counter()-started,
-        text_payload_bytes=len(json.dumps(reports, ensure_ascii=False).encode('utf-8')))
+        text_payload_bytes=len(json.dumps(reports, ensure_ascii=False).encode('utf-8')),
+        **({'final_evidence': evidence} if evidence is not None else {}))

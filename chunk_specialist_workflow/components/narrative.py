@@ -30,8 +30,8 @@ NARRATIVE_OUTPUT = (
 DIRECT_NARRATIVE_REQUEST = NARRATIVE_TASK + 'Use the full meeting transcript as source evidence. ' + NARRATIVE_OUTPUT
 
 
-def summary_request(reports):
-    return (
+def summary_request(reports, evidence=None):
+    request = (
         NARRATIVE_TASK +
         'The selected source context is authoritative; the local summaries below are unverified notes. '
         'They are ordered by primary window. Supplementary blocks may come from earlier or later '
@@ -39,3 +39,16 @@ def summary_request(reports):
         'BEGIN CHRONOLOGICAL LOCAL SUMMARIES\n' +
         json.dumps(reports, ensure_ascii=False) + '\nEND CHRONOLOGICAL LOCAL SUMMARIES'
     )
+    if evidence is not None:
+        request += (
+            '\nThe following selected original speaker excerpts were retrieved for the topics in '
+            'the local summaries. They are ordered by original source block number. Use them with '
+            'the selected source KV to check the actual sequence of proposals, choices, revisions '
+            'and confirmations. When alternatives concern the same object and property, distinguish '
+            'competing options and the supported outcome. Preserve uncertainty when the evidence '
+            'does not establish a final decision. Retrieved excerpts are supplementary evidence. '
+            '\nBEGIN CHRONOLOGICAL SOURCE EVIDENCE\n' +
+            '\n'.join(f'Block {row["block_id"]}: {row["text"]}' for row in evidence) +
+            '\nEND CHRONOLOGICAL SOURCE EVIDENCE'
+        )
+    return request
