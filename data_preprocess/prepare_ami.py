@@ -1,4 +1,4 @@
-"""Export one QMSum domain as speaker-labelled general-summary records.
+"""Export the AMI meetings in QMSum Product as speaker-labelled general-summary records.
 
 The official QMSum files retain ``meeting_transcripts`` as speaker/content
 turns.  This adapter writes one general-summary record per meeting so a
@@ -6,9 +6,9 @@ speaker-block workflow is evaluated on meetings, rather than on duplicated
 query instances from the same meeting.
 
 Example:
-    python -m data_preprocess.prepare_qmsum \
-      --input external/QMSum/data/Product/jsonl/test.jsonl \
-      --output input/ami_test.jsonl --max-records 25
+    python -m data_preprocess.prepare_ami \
+      --input external/QMSum/data/Product/all \
+      --output input/experiment_1_unfiltered_cap100/ami.jsonl
 """
 
 from __future__ import annotations
@@ -119,7 +119,7 @@ def normalize(rows: Iterable[dict[str, Any]], *, max_records: int, seed: int = 7
         if token_filter is None or token_filter.retain(record):
             records.append(record)
     if not records:
-        raise ValueError("No eligible speaker-labelled QMSum records remain after transcript-length filtering.")
+        raise ValueError("No eligible speaker-labelled AMI records remain after transcript-length filtering.")
     return random.Random(seed).sample(records, max_records) if max_records and len(records) > max_records else records
 
 
@@ -136,9 +136,9 @@ def write(records: list[dict[str, str]], output: Path, *, overwrite: bool) -> No
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, required=True,
-                        help="Official QMSum domain JSON/JSONL file or its all/ directory.")
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--input", type=Path, default=Path("external/QMSum/data/Product/all"),
+                        help="QMSum Product JSON/JSONL file or its all/ directory.")
+    parser.add_argument("--output", type=Path, default=Path("input/experiment_1_unfiltered_cap100/ami.jsonl"))
     parser.add_argument("--max-records", type=int, default=100,
                         help="Export at most this many eligible meetings; fewer means export all; 0 removes the cap.")
     parser.add_argument("--seed", type=int, default=7, help="Deterministic meeting-level sample seed.")
@@ -159,7 +159,7 @@ def prepare(args, token_filter=None) -> dict:
         "record_limit": args.max_records or None, "records_written": len(records),
         "token_filter": token_filter.report(records),
     })
-    print(f"Wrote {len(records)} speaker-labelled QMSum records: {args.output}")
+    print(f"Wrote {len(records)} speaker-labelled AMI records: {args.output}")
     print(f"Preparation report: {report_path}")
     return {'records_written': len(records), 'output': str(args.output), 'report': str(report_path)}
 

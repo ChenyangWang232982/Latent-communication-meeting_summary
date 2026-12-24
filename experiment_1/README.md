@@ -20,8 +20,8 @@ pure representation-only causal intervention.
 ```bash
 conda activate latent-agents
 python -m experiment_1 \
-  --input input/experiment_1_unfiltered_cap100/meetingbank.jsonl \
-  --benchmark meetingbank \
+  --input input/experiment_1_unfiltered_cap100/ami.jsonl \
+  --benchmark ami \
   --output-dir test_result/experiment_1_chunk_3_seed12 \
   --num-samples 3 \
   --model Qwen/Qwen3-8B \

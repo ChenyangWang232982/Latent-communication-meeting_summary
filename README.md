@@ -82,12 +82,12 @@ python -m receiver_kv_workflow.run \
   --summary-seed 42
 ```
 
-Run Experiment 1 on three paired samples:
+Prepare the [AMI input](data_preprocess/README.md) with `python -m data_preprocess.prepare_ami`, then run Experiment 1 on three paired samples.
 
 ```bash
 python -m experiment_1 \
-  --input input/experiment_1_unfiltered_cap100/meetingbank.jsonl \
-  --benchmark meetingbank \
+  --input input/experiment_1_unfiltered_cap100/ami.jsonl \
+  --benchmark ami \
   --output-dir test_result/experiment_1_chunk_3_seed12 \
   --num-samples 3 \
   --model Qwen/Qwen3-8B \
@@ -178,7 +178,7 @@ Bob: 我会在周五之前发送测试报告。
 
 `context` 可替代 `transcript`，`answer` 可替代 `summary`。正式实验需要唯一 ID 和非空
 人工参考摘要。`question` 不改变固定的全会议摘要任务。数据预处理默认不按长度筛选，
-每个数据集最多100条，保留原文token数量用于分组。准备指令
+AMI 默认最多保留 100 条，并记录原文 token 数用于分组。准备指令
 见 [data_preprocess/README.md](data_preprocess/README.md)。ROUGE 使用英文向分词。
 
 ### 单会议运行
@@ -212,8 +212,8 @@ python -m receiver_kv_workflow.run \
 
 ```bash
 python -m experiment_1 \
-  --input input/experiment_1_unfiltered_cap100/meetingbank.jsonl \
-  --benchmark meetingbank \
+  --input input/experiment_1_unfiltered_cap100/ami.jsonl \
+  --benchmark ami \
   --output-dir test_result/experiment_1_chunk_3_seed12 \
   --num-samples 3 \
   --model Qwen/Qwen3-8B \
