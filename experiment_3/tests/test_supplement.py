@@ -186,8 +186,8 @@ class SupplementTest(unittest.TestCase):
             texts={i: f'item{i}' for i in range(3)}, neighbor_radius=0)[0]
         self.assertEqual(row['supplement_block_ids'], [])
 
-    def test_retrieval_only_replays_saved_evidence_without_summary_model(self):
-        from experiment_3.retrieve import run, saved_evidence
+    def test_random_control_reads_saved_primary_windows(self):
+        from experiment_3.components.saved_evidence import saved_evidence
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / 'old'
@@ -200,16 +200,13 @@ class SupplementTest(unittest.TestCase):
             (case / 'selection.json').write_text(json.dumps(dict(routing_audit=audit,
                 selected_positions=[0, 1, 2], selected_sha256='fixed')), encoding='utf-8')
             (case / 'baseline.specialists.json').write_text(json.dumps(dict(windows=[
-                dict(block_ids=[0], positions=[0, 1])])), encoding='utf-8')
-            self.assertEqual(saved_evidence(case)[0], [[1], [2]])
-            router = SimpleNamespace(encode=lambda texts: ([Vec(1) for _ in texts],
-                                     dict(embedding_input_tokens=6)))
-            with patch('vector.routing.SemanticRouter', return_value=router):
-                out = run(SimpleNamespace(run_dir=source, output_dir=root / 'new',
-                    embedding_model='unused', device='cpu', supplement_blocks=1, exclude_neighbor_blocks=0))
-            result = json.loads((out / '00000' / 'retrieval.json').read_text(encoding='utf-8'))
-            self.assertEqual(result['matches'][0]['block_id'], 1)
-            self.assertEqual(result['selected_sha256'], 'fixed')
-            self.assertFalse(list(out.rglob('*.summary.txt')))
+                dict(primary_block_ids=[0], positions=[0, 1])])), encoding='utf-8')
+            blocks, texts, windows, selection = saved_evidence(case)
+            self.assertEqual(blocks, [[1], [2]])
+            self.assertEqual(texts[1], 'Bob: revision charging dock')
+            self.assertEqual(windows[0]['primary_block_ids'], [0])
+            self.assertEqual(selection['selected_sha256'], 'fixed')
+
+
 if __name__ == '__main__':
     unittest.main()

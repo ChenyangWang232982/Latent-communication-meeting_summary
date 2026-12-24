@@ -12,7 +12,7 @@ from statistics import mean
 from experiment_1.components.config import sha256
 from experiment_1.components.storage import atomic_json
 from .components.random_control import random_windows
-from .retrieve import saved_evidence
+from .components.saved_evidence import saved_evidence
 
 
 def read(path):

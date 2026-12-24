@@ -118,22 +118,6 @@ V2 诊断发现三个开发案例的前后证据，双向独立检索都排第 1
 
 这是无需训练的启发式；相对优势不是置信概率，也不能保证稀疏话题都获得名额。
 
-### Linux：先只测 V3 检索和排名
-
-```bash
-SOURCE_RUN=/path/to/saved/ami/workflow/run
-python -m experiment_3.retrieve \
-  --run-dir "$SOURCE_RUN" \
-  --output-dir test_result/experiment_3_retrieval_v3 \
-  --embedding-model models/Qwen3-Embedding-0.6B \
-  --device cuda \
-  --supplement-blocks 2 \
-  --exclude-neighbor-blocks 1
-```
-
-`matches.txt` 新增相对优势、多样性惩罚和最终 selection score。
-确认候选有用后，原 `python -m experiment_3` 生成入口也会使用同一 V3 排序。
-
 ## 目的 / Purpose
 
 检验将远距离相关证据补充到局部 specialist，是否帮助保留条件、指代和决策变化。
@@ -180,26 +164,6 @@ score(candidate, anchor) = max(0, cosine) * sqrt(information(candidate) * inform
 
 这是无需训练的排序启发式，可能偏向内容较多的块，不等价于真值、显著性或最终状态。
 它修复了已观察到的短句占位问题，但新检索和摘要质量仍需实测。全局 selector 不变。
-
-### 先用旧结果只检查检索（不跑 Qwen3-8B）
-
-```bash
-SOURCE_RUN=/path/to/saved/ami/workflow/run
-python -m experiment_3.retrieve \
-  --run-dir "$SOURCE_RUN" \
-  --output-dir test_result/experiment_3_retrieval_v2 \
-  --embedding-model models/Qwen3-Embedding-0.6B \
-  --device cuda \
-  --supplement-blocks 2 \
-  --exclude-neighbor-blocks 1
-```
-
-读取旧审计保存的块原文、精确选择位置、原窗口，仅执行 embedding 和新排序。
-回放只运行 embedding 和检索排序。
-每条样本输出 `matches.txt`（匹配双方原文、分数）与 `retrieval.json`（位置、元数据）。
-旧版未保存向量，故此入口需要重新编码块文本；审计字符片段与在线 tokenizer.decode
-在边界可能略有差异。不要把本入口耗时当成在线复用向量的耗时。
-先检查相关发言是否真正连上，再用下面原有成对命令重新生成，output-dir 改成新目录。
 
 **边界：**语义组局部上下文更多，本实验不是等量证据对照。相似不等于赞成、真值或重要性。
 它不能找回未选中的发言，也不能证明模型内部注意力被改善。
