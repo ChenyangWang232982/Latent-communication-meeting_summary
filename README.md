@@ -1,4 +1,119 @@
-# 语义辅助 KV 通信会议摘要 / Semantic-Assisted KV Meeting Summarization
+# Semantic-Assisted KV Meeting Summarization
+
+[English](#english) · [中文](#中文)
+
+## English
+
+### Thesis workflow
+
+The final thesis workflow, `narrative_status`, synthesizes window-ordered specialist reports with the selected source KV. The thesis replay also supports `direct_narrative` as the full-transcript baseline and `narrative_topics` as an ablation. See the [replay commands](experiment_3/README.md#论文最终-narrative-回放) and [thesis experiment records](12.20/V3至Narrative实验记录.md).
+
+### CLI and streaming workflow
+
+This training-free workflow prefills the full transcript once and selects global
+evidence using role-conditioned attention and optional embedding assistance.
+The production CLI and streaming service now use V3 semantic supplementation.
+Independent specialists receive their chronological selected-context window plus
+up to two related distant selected blocks, excluding immediate neighbors.
+No extra original-part text or full global context is supplied locally.
+Final synthesis receives all selected context and ordered natural-language local reports.
+
+`chunk_kv` transfers each local window as selected KV; `chunk_text` supplies
+verbatim text from the same window coordinates. Windows, instructions, stage seeds
+and decoding settings match. Source KV retains contextual and positional history
+that re-encoded selected text does not, so this compares workflows rather than a
+pure representation-only intervention. The old direct-summary, single-handoff and
+review paths are retired.
+
+Use UTF-8 speaker-labelled TXT for one meeting, or JSONL with `id`,
+`transcript`/`context` and human `summary`/`answer` for evaluation. Adjacent turns
+from the same speaker stay together. No ASR or diarization is provided. Inputs are
+not silently truncated. Window count targets `max(1, floor(raw_transcript_tokens/1024 + 0.5))`,
+preserving whole speaker blocks (fewer blocks means fewer windows). The default 12.5% overlap
+does not add specialists. Preprocessing has no default length filter. Reports include
+five half-open token-length groups and an overall view in `overview.*`.
+
+The examples below use Bash. Default settings use Qwen3-8B, a source
+budget ratio of 0.25 per role, one neighboring speaker block on each side,
+local sampling at temperature 0.3 and top-p 0.9 with a repetition penalty of 1.1,
+and final sampling at temperature 0.3 and top-p 0.9 with thinking enabled. `--summary-*` controls final
+synthesis and `--no-summary-thinking` disables its reasoning. `--output` selects
+the primary answer path; other variants use sibling files. Thinking is separately
+saved and excluded from answer quality scoring, but included in generated-token
+costs. No separate review or arbitrary output-token cap is applied.
+
+Experiment 1 runs both variants for each selected record, saving summaries, stage
+reports, timings, CUDA allocator peaks, logical decoder token events and reference
+overlap. Three records means three paired comparisons from one input file.
+BERTScore can be added offline using the same saved answers. There is no LLM judge.
+See [experiment documentation](experiment_1/README.md),
+[workflow architecture](chunk_specialist_workflow/README.md),
+[data preparation](data_preprocess/README.md) and
+[WebSocket service](meeting_stream/README.md).
+
+KV tensor bytes, positions, text UTF-8 bytes and model-token events have separate
+definitions; they are not measured network traffic or billed-token/FLOP savings.
+The full source cache stays resident. Embedding tokens are accounted separately.
+Automatic reference overlap and lexical support do not establish factual accuracy.
+
+### Setup and quick start
+
+Run the commands from the repository root. Create the Conda environment from `requirements.yml` if needed.
+
+```bash
+conda activate latent-agents
+pip install -r requirements.txt
+python -m vector.download
+```
+
+Run a single meeting using the V3 CLI:
+
+```bash
+python -m receiver_kv_workflow.run \
+  --transcript input/meeting1.txt \
+  --output output/meeting1.txt \
+  --model Qwen/Qwen3-8B \
+  --device cuda \
+  --role-budget-ratio 0.25 \
+  --speaker-neighbor-blocks 1 \
+  --vector-routing \
+  --variants chunk_kv \
+  --seed 12 \
+  --summary-seed 42
+```
+
+Run Experiment 1 on three paired samples:
+
+```bash
+python -m experiment_1 \
+  --input input/experiment_1_unfiltered_cap100/meetingbank.jsonl \
+  --benchmark meetingbank \
+  --output-dir test_result/experiment_1_chunk_3_seed12 \
+  --num-samples 3 \
+  --model Qwen/Qwen3-8B \
+  --device cuda \
+  --role-budget-ratio 0.25 \
+  --speaker-neighbor-blocks 1 \
+  --vector-routing \
+  --seed 12 \
+  --summary-seed 42
+```
+
+### Experiment 2: Full-transcript baseline
+
+`experiment_2` runs one full-transcript summary agent using the shared Qwen3
+loader, summary requirements, and final decoding settings. It does not run
+selectors, embeddings, local specialists, or review. One model is loaded per
+batch; defaults select three records. Saved results support offline BERTScore and
+paired comparisons against existing Experiment 1 checkpoints.
+
+## 中文
+
+### 论文最终工作流
+
+论文最终工作流 `narrative_status` 使用按窗口排列的局部报告与选中的原文 KV 进行汇总。回放入口同时保留全文单 Agent 对照 `direct_narrative` 和议题分组消融 `narrative_topics`。参见[回放指令](experiment_3/README.md#论文最终-narrative-回放)及[论文实验记录](12.20/V3至Narrative实验记录.md)。
+
+### 命令行与流式工作流
 
 正式入口已切换为 **V3 语义补充工作流**：每个已选证据窗口最多补充2个相关远端发言块，
 只生成 semantic 结果，不再额外生成 baseline。CLI 和 meeting_stream 使用相同默认工作流。
@@ -11,8 +126,6 @@
 `vector/supplement.py`；正式代码不依赖实验包。过时随机规划草稿已清理。
 复现已完成实验时使用其记录的 Git commit；本次代码迁移会改变源文件哈希，
 不要绕过历史随机对照的代码一致性检查。
-
-## 中文
 
 本项目采用无需额外训练的混合通信工作流：全文 prefill 一次，通过注意力与可选
 向量辅助路由选择证据，再将选中的证据按发言块顺序组成重叠窗口；每个 specialist
@@ -114,7 +227,7 @@ python -m experiment_1 \
 
 取当前文件前3个样本，每条分别运行 `chunk_kv` 与 `chunk_text`，不是每个数据集各3条。
 输出包含 ROUGE、逻辑 token、耗时、显存、重复诊断、逐样本摘要和中间报告。
-窗口目标数为 `max(1, floor(全文token数/1024 + 0.5))`，保留完整发言块；25%重叠
+窗口目标数为 `max(1, floor(全文token数/1024 + 0.5))`，保留完整发言块，默认 12.5% 重叠
 不增加窗口数量。少于目标数的可用发言块按实际数量处理。`overview.*` 提供总览和
 `[0,4000)`、`[4000,8000)`、`[8000,12000)`、`[12000,16000)`、`[16000,+∞)`分组。
 BERTScore 使用保存后的结果离线补评，不重新生成摘要；不使用 AI judge。
@@ -139,60 +252,7 @@ token 节省不等于 FLOPs、API计费或网络流量节省；embedding token �
 事实准确率，词面 source-support proxy 也不是事实核查。转录缺失视觉信息或内容有歧义
 时，摘要可能出错。当前适配标准RoPE、全注意力 Qwen3。
 
-## English
-
-This training-free workflow prefills the full transcript once and selects global
-evidence using role-conditioned attention and optional embedding assistance.
-The production CLI and streaming service now use V3 semantic supplementation.
-Independent specialists receive their chronological selected-context window plus
-up to two related distant selected blocks, excluding immediate neighbors.
-No extra original-part text or full global context is supplied locally.
-Final synthesis receives all selected context and ordered natural-language local reports.
-
-`chunk_kv` transfers each local window as selected KV; `chunk_text` supplies
-verbatim text from the same window coordinates. Windows, instructions, stage seeds
-and decoding settings match. Source KV retains contextual and positional history
-that re-encoded selected text does not, so this compares workflows rather than a
-pure representation-only intervention. The old direct-summary, single-handoff and
-review paths are retired.
-
-Use UTF-8 speaker-labelled TXT for one meeting, or JSONL with `id`,
-`transcript`/`context` and human `summary`/`answer` for evaluation. Adjacent turns
-from the same speaker stay together. No ASR or diarization is provided. Inputs are
-not silently truncated. Window count targets `max(1, floor(raw_transcript_tokens/1024 + 0.5))`,
-preserving whole speaker blocks (fewer blocks means fewer windows). Quarter overlap
-does not add specialists. Preprocessing has no default length filter. Reports include
-five half-open token-length groups and an overall view in `overview.*`.
-
-The Bash commands above are the current entry points. Defaults: Qwen3-8B, source
-budget per role0.25, speaker neighbors +/-1, local sampling0.3/0.9 with repetition
-penalty1.1, final sampling0.3/0.9 with thinking enabled. `--summary-*` controls final
-synthesis and `--no-summary-thinking` disables its reasoning. `--output` selects
-the primary answer path; other variants use sibling files. Thinking is separately
-saved and excluded from answer quality scoring, but included in generated-token
-costs. No separate review or arbitrary output-token cap is applied.
-
-Experiment1 runs both variants for each selected record, saving summaries, stage
-reports, timings, CUDA allocator peaks, logical decoder token events and reference
-overlap. Three records means three paired comparisons from one input file.
-BERTScore can be added offline using the same saved answers. There is no LLM judge.
-See [experiment documentation](experiment_1/README.md),
-[workflow architecture](chunk_specialist_workflow/README.md),
-[data preparation](data_preprocess/README.md) and
-[WebSocket service](meeting_stream/README.md).
-
-KV tensor bytes, positions, text UTF-8 bytes and model-token events have separate
-definitions; they are not measured network traffic or billed-token/FLOP savings.
-The full source cache stays resident. Embedding tokens are accounted separately.
-Automatic reference overlap and lexical support do not establish factual accuracy.
-
-## Experiment 2 / 实验2：全文直接概括基线
-
-`experiment_2` runs one full-transcript summary agent using the shared Qwen3
-loader, summary requirements, and final decoding settings. It does not run
-selectors, embeddings, local specialists, or review. One model is loaded per
-batch; defaults select three records. Saved results support offline BERTScore and
-paired comparisons against existing Experiment 1 checkpoints.
+### 实验2：全文直接概括基线
 
 实验2用于比较完整工作流与“全文原文直接交给同一模型”的质量和资源消耗。
 复用现有 AMI JSONL，默认先测三条；输出、断点续跑、离线评分和配对比较命令见
