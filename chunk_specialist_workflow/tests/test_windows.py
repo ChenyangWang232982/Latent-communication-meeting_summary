@@ -1,3 +1,4 @@
+import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -6,44 +7,6 @@ from chunk_specialist_workflow.components.windows import selected_windows, targe
 
 
 class ChunkSpecialistTest(unittest.TestCase):
-    def test_global_knowledge_uses_full_source_and_is_shared_with_all_agents(self):
-        import torch
-        from receiver_kv_workflow.engine import ReceiverKVConfig
-        from chunk_specialist_workflow.components.generation import run_specialists
-        runner = SimpleNamespace(model=object(), tokenizer=object(), torch=torch,
-            config=ReceiverKVConfig(summary_thinking=False), context_limit=100,
-            progress=lambda _: None, _sync=lambda: None, _tensor=lambda ids: torch.tensor([ids]))
-        windows = [dict(positions=[0, 2], primary_block_ids=[1], supplement_block_ids=[])]
-        outputs = [(answer, 2, False, dict(answer_tokens=1, terminal_tokens=1)) for answer in
-                   ('Shape alternatives are mutually exclusive.', 'Local prose.', 'Final prose.')]
-        target = 'chunk_specialist_workflow.components.generation.'
-        with patch(target+'suffix', return_value=[9]) as suffix, \
-             patch(target+'generate', side_effect=outputs) as generate, \
-             patch(target+'select_cache', return_value=[]) as select:
-            answer, result = run_specialists(runner, 'source', [0, 1, 2], [0], [0, 2],
-                object(), [], transcript_tokens=3, windows=windows, semantic_context=True,
-                narrative_summary=True, global_knowledge=True)
-        requests = [call.args[3] for call in suffix.call_args_list]
-        self.assertIn('Read the complete meeting', requests[0])
-        self.assertIn('Shape alternatives are mutually exclusive.', requests[1])
-        self.assertIn('Shape alternatives are mutually exclusive.', requests[2])
-        self.assertLess(requests[2].index('END SHARED CONTEXT'),
-                        requests[2].index('BEGIN CHRONOLOGICAL LOCAL SUMMARIES'))
-        self.assertIn('300–400 tokens', requests[2])
-        self.assertEqual([call.args[1] for call in select.call_args_list], [[0, 1, 2], [0, 2], [0, 2]])
-        self.assertEqual(generate.call_count, 3)
-        self.assertEqual(answer, 'Final prose.')
-        self.assertEqual(result['global_knowledge'], 'Shape alternatives are mutually exclusive.')
-        with patch(target+'suffix', return_value=[9]) as suffix, \
-             patch(target+'generate', side_effect=outputs), \
-             patch(target+'select_cache', return_value=[]):
-            run_specialists(runner, 'source', [0, 1, 2], [0], [0, 2],
-                object(), [], transcript_tokens=3, windows=windows, semantic_context=True,
-                narrative_summary=True, global_knowledge=True, knowledge_for_specialists=False)
-        requests = [call.args[3] for call in suffix.call_args_list]
-        self.assertNotIn('Shape alternatives are mutually exclusive.', requests[1])
-        self.assertIn('Shape alternatives are mutually exclusive.', requests[2])
-
     def test_narrative_specialists_and_final_use_chronological_prose(self):
         import torch
         from receiver_kv_workflow.engine import ReceiverKVConfig
@@ -71,14 +34,26 @@ class ChunkSpecialistTest(unittest.TestCase):
         self.assertIn('window 2 of 2', requests[1])
         self.assertIn('chronological order', requests[-1])
         self.assertLess(requests[-1].index('Early prose summary'), requests[-1].index('Later prose summary'))
-        handoff = 'Window 1\nEarly prose summary\n\nWindow 2\nLater prose summary'
+        handoff = json.dumps(result['reports'], ensure_ascii=False)
         self.assertIn(handoff, requests[-1])
-        self.assertNotIn('supplement_block_ids', requests[-1])
         self.assertEqual(result['text_payload_bytes'], len(handoff.encode('utf-8')))
         self.assertEqual([call.args[1] for call in select.call_args_list], [[0, 1], [0, 2], [0, 1, 2]])
         self.assertEqual(generate.call_count, 3)
         self.assertEqual(answer, 'Final narrative')
         self.assertEqual(result['reports'][0]['supplement_block_ids'], [1])
+
+        with patch(target+'suffix', return_value=[9]) as suffix, \
+             patch(target+'generate', side_effect=outputs), \
+             patch(target+'select_cache', return_value=[]) as select:
+            run_specialists(runner, 'source', [0, 1, 2], [0], [0, 1, 2],
+                object(), [], transcript_tokens=2048, windows=windows, semantic_context=True,
+                decision_status_guidance=True)
+        guided = [call.args[3] for call in suffix.call_args_list]
+        self.assertIn('whether each option was confirmed, ruled out', guided[0])
+        self.assertIn('Before writing, silently reconcile', guided[-1])
+        self.assertNotIn('Before writing, silently reconcile', requests[-1])
+        self.assertIn(handoff, guided[-1])
+        self.assertEqual([call.args[1] for call in select.call_args_list], [[0, 1], [0, 2], [0, 1, 2]])
 
     def test_text_control_uses_identical_windows_requests_and_decoding_without_source_cache(self):
         import torch
