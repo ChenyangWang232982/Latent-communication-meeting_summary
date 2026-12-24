@@ -55,7 +55,7 @@ class Judgment(BaseModel):
 DIMENSIONS = ('coverage', 'factuality')
 RUBRICS = {
     'standard': (SYSTEM, Judgment, DIMENSIONS),
-    'mesa': (mesa.SYSTEM, mesa.Judgment, tuple(mesa.ERROR_TYPES)),
+    'mesa': (mesa.SYSTEM, mesa.Judgment, mesa.DIMENSIONS),
 }
 
 
@@ -98,14 +98,12 @@ def request_judgment(client, settings, record, order, rubric='standard'):
 
 
 def aggregate(rounds, conditions, rubric='standard'):
+    if rubric == 'mesa':
+        row = rounds['single']
+        return mesa.aggregate(row['scores'], row['order'], conditions)
     _, _, dimensions = RUBRICS[rubric]
-    lower_is_better = rubric == 'mesa'
-    order_names = ('single',) if lower_is_better else ('forward', 'reverse')
     mapped = [{name: row['scores'][label] for label, name in zip(('A', 'B'), row['order'])}
-              for row in (rounds[name] for name in order_names)]
-    if lower_is_better:
-        mapped = [{name: {dimension: scores[dimension]['severity'] for dimension in dimensions}
-                   for name, scores in row.items()} for row in mapped]
+              for row in (rounds['forward'], rounds['reverse'])]
     result = {'scores': {}, 'preferences': {}}
     for name in conditions:
         result['scores'][name] = {dimension: sum(row[name][dimension] for row in mapped) / len(mapped)
@@ -115,14 +113,9 @@ def aggregate(rounds, conditions, rubric='standard'):
         preferences = []
         for row in mapped:
             delta = row[left][dimension] - row[right][dimension]
-            if lower_is_better:
-                delta = -delta
             preferences.append(left if delta > 0 else right if delta < 0 else 'tie')
-        if lower_is_better:
-            result['preferences'][dimension] = {'verdict': preferences[0]}
-        else:
-            result['preferences'][dimension] = dict(forward=preferences[0], reverse=preferences[1],
-                consensus=preferences[0] if preferences[0] == preferences[1] else 'disputed')
+        result['preferences'][dimension] = dict(forward=preferences[0], reverse=preferences[1],
+            consensus=preferences[0] if preferences[0] == preferences[1] else 'disputed')
     return result
 
 

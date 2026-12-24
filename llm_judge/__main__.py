@@ -44,7 +44,7 @@ def configuration():
 def report(folder, eval_dir, manifest):
     conditions = manifest['conditions']
     rubric = manifest.get('rubric', 'standard')
-    single_round = manifest['protocol'] == 'one-order-pairwise-v1'
+    single_round = manifest['protocol'] == 'one-order-checklist-v1'
     _, _, dimensions = RUBRICS[rubric]
     records = []
     for index, sid in enumerate(manifest['sample_ids']):
@@ -73,10 +73,17 @@ def report(folder, eval_dir, manifest):
         for key, row in by_id.items():
             row.update({field: scores[key][field] for field in keys})
         fields.extend(keys)
-    means = {name: {field: mean(row[field] for row in rows if row['condition'] == name)
-                    for field in fields} for name in conditions} if records else {}
+    means = {}
+    eligible = {}
+    for name in conditions if records else ():
+        means[name] = {}
+        eligible[name] = {}
+        for field in fields:
+            values = [row[field] for row in rows if row['condition'] == name and row[field] is not None]
+            means[name][field] = mean(values) if values else None
+            eligible[name][field] = len(values)
     preference_key = 'verdict' if single_round else 'consensus'
-    outcomes = (*conditions, 'tie') if single_round else (*conditions, 'tie', 'disputed')
+    outcomes = (*conditions, 'tie', 'not_applicable') if single_round else (*conditions, 'tie', 'disputed')
     preferences = {dimension: {name: sum(row['result']['preferences'][dimension][preference_key] == name
                     for row in records) for name in outcomes}
                    for dimension in dimensions}
@@ -84,7 +91,7 @@ def report(folder, eval_dir, manifest):
     usage = {key: sum((row.get('usage') or {}).get(key, 0) or 0 for row in rounds)
              for key in ('prompt_tokens', 'completion_tokens', 'total_tokens')}
     result = dict(planned=len(manifest['sample_ids']), completed=len(records), conditions=conditions, rubric=rubric,
-                  means=means, preferences=preferences, usage=usage, protocol=manifest['protocol'],
+                  means=means, eligible_pairs=eligible, preferences=preferences, usage=usage, protocol=manifest['protocol'],
                   returned_models=sorted({row['response_model'] for row in rounds}),
                   pending_ids=[sid for sid in manifest['sample_ids'] if sid not in ids])
     atomic_json(folder / 'summary.json', result)
@@ -95,11 +102,13 @@ def report(folder, eval_dir, manifest):
     lines = [f"Completed judge pairs: {len(records)}/{len(manifest['sample_ids'])}",
              'condition | ' + ' | '.join(fields)]
     for name, scores in means.items():
-        lines.append(' | '.join([name, *[f'{scores[field]:.4f}' for field in fields]]))
+        lines.append(' | '.join([name, *[f'{scores[field]:.4f}' if scores[field] is not None else 'N/A'
+                                        for field in fields]]))
     lines += ['', 'Single-round preferences:' if single_round else
               'Consensus preferences (both presentation orders must agree):']
     lines.extend(f'{dimension}: {json.dumps(counts)}' for dimension, counts in preferences.items())
-    scale = ('MESA-inspired severity per error type (0–5, lower is better), one judgment per pair.'
+    scale = ('Checklist rates (0–1, higher is better) are means across eligible meetings. '
+             'Coverage counts complete items. State accuracy counts correct states and includes omissions in the denominator.'
              if single_round else 'Coverage and factuality are independent 1–5 scores averaged across two orders.')
     lines += [f'API token usage (completed pairs): {usage}', scale,
               'Missing judgments are excluded.' if single_round else
@@ -125,14 +134,14 @@ def run(args):
     rubric = args.rubric
     system, _, _ = RUBRICS[rubric]
     single_round = rubric == 'mesa'
-    default_folder = 'llm_judge_mesa_single' if single_round else 'llm_judge'
+    default_folder = 'llm_judge_decisions' if single_round else 'llm_judge'
     folder = args.output_dir.resolve() if args.output_dir else eval_dir / default_folder
     folder.mkdir(parents=True, exist_ok=True)
     manifest_path = folder / 'manifest.json'
     manifest = dict(pairs_sha256=digest(pair_file.read_bytes()), conditions=list(conditions),
                     sample_ids=[str(record['id']) for record in records], settings=settings,
                     prompt_sha256=digest(system.encode('utf-8')),
-                    protocol='one-order-pairwise-v1' if single_round else 'two-order-pairwise-v1')
+                    protocol='one-order-checklist-v1' if single_round else 'two-order-pairwise-v1')
     if rubric != 'standard':
         manifest['rubric'] = rubric
     if manifest_path.exists():
@@ -182,8 +191,8 @@ def main():
     parser.add_argument('--eval-dir', type=Path, required=True, help='Directory containing pairs.json')
     parser.add_argument('--conditions', nargs=2, help='Required if pairs.json contains more than two variants')
     parser.add_argument('--num-samples', type=int, default=1, help='First N paired records; 0 means all')
-    parser.add_argument('--rubric', choices=RUBRICS, default='standard', help='Use mesa for eight error severity scores')
-    parser.add_argument('--output-dir', type=Path, help='Defaults to EVAL_DIR/llm_judge or EVAL_DIR/llm_judge_mesa_single')
+    parser.add_argument('--rubric', choices=RUBRICS, default='standard', help='Use mesa for decision/action coverage and decision-state accuracy')
+    parser.add_argument('--output-dir', type=Path, help='Defaults to EVAL_DIR/llm_judge or EVAL_DIR/llm_judge_decisions')
     run(parser.parse_args())
 
 

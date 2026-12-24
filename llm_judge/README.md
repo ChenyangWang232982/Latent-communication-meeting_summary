@@ -75,9 +75,13 @@ cat test_result/quality_ami6_narrative/llm_judge/summary.txt
 
 这项评分遵循固定 rubric 和双顺序比较思想。论文中应描述为独立的 LLM-based evaluation，与既有人类标注、挑战集和自动相似度指标共同报告。参考 [Zheng et al., 2023](https://arxiv.org/abs/2306.05685) 及 [MESA, 2025](https://aclanthology.org/2025.coling-industry.48/)。
 
-## 八类错误评估（MESA-inspired）
+## 关键内容与最终决策状态评估
 
-复用已有摘要。每对执行一次 DeepSeek 盲评，按样本交替安排 A/B 位置。每次调用同时评估遗漏、重复、逻辑不连贯、指代错误、幻觉、语言问题、结构问题和无关内容。各类错误按 0–5 评估影响，**越低越好**。JSON 保存评分及具体理由。该模式采用 MESA 的错误分类和严重度刻度。[MESA, 2025](https://aclanthology.org/2025.coling-industry.48/)
+`--rubric mesa` 复用已有摘要，每对执行一次 DeepSeek 盲评，按样本交替安排 A/B 位置。裁判在同一次调用中列出两份摘要共用的原文清单，再逐项判断。清单、证据、判定和理由均保存在 JSON。两项指标范围为 0–1，越高越好。
+
+- **关键决策与行动覆盖率**为完整保留条数除以清单总条数，另存部分保留和遗漏的计数。
+- **最终决策状态正确率**为正确条数除以符合条件的决定数，包含写错、内部冲突和遗漏的事项。
+- 单场没有符合条件的事项时，该项为 N/A。报告对可评估会议取宏平均。
 
 ```bash
 python -m llm_judge \
@@ -86,7 +90,7 @@ python -m llm_judge \
   --num-samples 10 \
   --rubric mesa
 
-cat test_result/quality_ami10_narrative/llm_judge_mesa_single/summary.txt
+cat test_result/quality_ami10_narrative/llm_judge_decisions/summary.txt
 ```
 
-输出位于 `llm_judge_mesa_single/`，可用原指令续跑。按类别报告平均严重度及单轮胜负和平局。历史双轮输出保存在 `llm_judge_mesa/`，正式汇总时分别报告两种协议。
+输出位于 `llm_judge_decisions/`，可用原指令续跑。历史八类严重度评估产物仍保存在各自目录，论文按不同协议分别报告。
