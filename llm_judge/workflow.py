@@ -1,4 +1,4 @@
-"""Two independent presentation orders, with per-round durable results."""
+"""Pairwise judgment with per-round durable results."""
 
 import json
 import time
@@ -100,14 +100,15 @@ def request_judgment(client, settings, record, order, rubric='standard'):
 def aggregate(rounds, conditions, rubric='standard'):
     _, _, dimensions = RUBRICS[rubric]
     lower_is_better = rubric == 'mesa'
+    order_names = ('single',) if lower_is_better else ('forward', 'reverse')
     mapped = [{name: row['scores'][label] for label, name in zip(('A', 'B'), row['order'])}
-              for row in (rounds['forward'], rounds['reverse'])]
+              for row in (rounds[name] for name in order_names)]
     if lower_is_better:
         mapped = [{name: {dimension: scores[dimension]['severity'] for dimension in dimensions}
                    for name, scores in row.items()} for row in mapped]
     result = {'scores': {}, 'preferences': {}}
     for name in conditions:
-        result['scores'][name] = {dimension: sum(row[name][dimension] for row in mapped) / 2
+        result['scores'][name] = {dimension: sum(row[name][dimension] for row in mapped) / len(mapped)
                                   for dimension in dimensions}
     left, right = conditions
     for dimension in dimensions:
@@ -117,12 +118,15 @@ def aggregate(rounds, conditions, rubric='standard'):
             if lower_is_better:
                 delta = -delta
             preferences.append(left if delta > 0 else right if delta < 0 else 'tie')
-        result['preferences'][dimension] = dict(forward=preferences[0], reverse=preferences[1],
-            consensus=preferences[0] if preferences[0] == preferences[1] else 'disputed')
+        if lower_is_better:
+            result['preferences'][dimension] = {'verdict': preferences[0]}
+        else:
+            result['preferences'][dimension] = dict(forward=preferences[0], reverse=preferences[1],
+                consensus=preferences[0] if preferences[0] == preferences[1] else 'disputed')
     return result
 
 
-def build_graph(client, settings, checkpoint, rubric='standard'):
+def build_graph(client, settings, checkpoint, rubric='standard', swapped=False):
     def judge_round(state, name, reverse=False):
         rounds = dict(state['rounds'])
         if name not in rounds:
@@ -140,17 +144,25 @@ def build_graph(client, settings, checkpoint, rubric='standard'):
     def reverse(state):
         return judge_round(state, 'reverse', reverse=True)
 
+    def single(state):
+        return judge_round(state, 'single', reverse=swapped)
+
     def finish(state):
         result = aggregate(state['rounds'], state['conditions'], rubric)
         atomic_json(checkpoint, dict(id=state['record']['id'], rounds=state['rounds'], result=result))
         return {'result': result}
 
     graph = StateGraph(JudgeState)
-    graph.add_node('forward', forward)
-    graph.add_node('reverse', reverse)
     graph.add_node('aggregate', finish)
-    graph.add_edge(START, 'forward')
-    graph.add_edge('forward', 'reverse')
-    graph.add_edge('reverse', 'aggregate')
+    if rubric == 'mesa':
+        graph.add_node('single', single)
+        graph.add_edge(START, 'single')
+        graph.add_edge('single', 'aggregate')
+    else:
+        graph.add_node('forward', forward)
+        graph.add_node('reverse', reverse)
+        graph.add_edge(START, 'forward')
+        graph.add_edge('forward', 'reverse')
+        graph.add_edge('reverse', 'aggregate')
     graph.add_edge('aggregate', END)
     return graph.compile()
