@@ -69,6 +69,20 @@ class ChunkSpecialistTest(unittest.TestCase):
         self.assertIn(handoff, request)
         self.assertIn('each qualifier next to the specific option it modifies', request)
 
+        with patch(target+'suffix', return_value=[9]) as suffix, \
+             patch(target+'generate', return_value=outputs[-1]) as generate, \
+             patch(target+'select_cache') as select:
+            _, replay = run_specialists(runner, 'source', [0, 1, 2], [0], [0, 1, 2],
+                None, [], transcript_tokens=2048, windows=windows, semantic_context=True,
+                replay_reports=result['reports'], decision_status_guidance=True, reports_only=True)
+        select.assert_not_called()
+        self.assertEqual(list(replay['stages']), ['chunk_summary'])
+        self.assertEqual(replay['stages']['chunk_summary']['source_kv_positions'], 0)
+        self.assertEqual(suffix.call_args.args[1:3], (None, []))
+        self.assertIn(handoff, suffix.call_args.args[3])
+        self.assertIsNone(generate.call_args.args[2])
+        self.assertEqual(generate.call_args.kwargs['absolute_start'], 0)
+
         table = '| LCD | ruled out | none | window 1 |'
         table_output = (table, 2, False, dict(answer_tokens=1, terminal_tokens=1))
         with patch(target+'suffix', return_value=[9]) as suffix, \

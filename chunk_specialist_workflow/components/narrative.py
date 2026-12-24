@@ -29,8 +29,8 @@ LOCAL_DECISION_STATUS = (
 )
 
 FINAL_DECISION_STATUS = (
-    '\nBefore writing, silently reconcile the status of each material option against the selected '
-    'source, one option at a time. Use the latest explicitly supported decision for that option '
+    '\nBefore writing, silently reconcile the status of each material option against {evidence}, '
+    'one option at a time. Use the latest explicitly supported decision for that option '
     'and scope. A later proposal, trial or estimate does not supersede it. Carry an earlier condition '
     'into the final outcome only when the evidence shows it still applies to that option and status. '
     'If useful, describe conditions attached only to an earlier proposal in a separate sentence '
@@ -90,10 +90,14 @@ def decision_table_request(reports):
 
 
 def summary_request(reports, evidence=None, *, decision_status_guidance=False, decision_table=None,
-                    source_excerpts=()):
-    request = (
-        NARRATIVE_TASK +
+                    source_excerpts=(), reports_only=False):
+    grounding = (
+        'Use the local summaries as your meeting evidence. If they do not resolve a conflict, '
+        'preserve uncertainty. ' if reports_only else
         'The selected source context is authoritative; the local summaries below are unverified notes. '
+    )
+    request = (
+        NARRATIVE_TASK + grounding +
         'They are ordered by primary window. Supplementary blocks may come from earlier or later '
         'points, so use actual source order to resolve revisions. ' + NARRATIVE_OUTPUT +
         local_reports_context(reports)
@@ -111,7 +115,7 @@ def summary_request(reports, evidence=None, *, decision_status_guidance=False, d
             '\nEND CHRONOLOGICAL SOURCE EVIDENCE'
         )
     if decision_status_guidance:
-        request += FINAL_DECISION_STATUS
+        request += FINAL_DECISION_STATUS.format(evidence='the local summaries' if reports_only else 'the selected source')
     if decision_table is not None:
         request += (
             '\nUse this draft decision table to check coverage. Verify its rows against the selected '

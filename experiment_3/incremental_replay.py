@@ -26,7 +26,8 @@ from .random_control import read, replay_model_snapshot
 NARRATIVE_MODES = ('narrative', 'narrative_evidence', 'narrative_status')
 DECISION_TABLE_MODE = 'narrative_decision_table'
 EXCERPT_MODE = 'narrative_manual_evidence'
-STATUS_REPLAY_MODES = ('narrative_status', DECISION_TABLE_MODE, EXCERPT_MODE, 'direct_narrative')
+REPORTS_ONLY_MODE = 'narrative_reports_only'
+STATUS_REPLAY_MODES = ('narrative_status', DECISION_TABLE_MODE, EXCERPT_MODE, REPORTS_ONLY_MODE, 'direct_narrative')
 
 
 def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evidence_budget=1200,
@@ -66,6 +67,7 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
     # Direct generation runs before allocating the shared source cache.
     for mode in sorted(modes, key=lambda mode: mode != 'direct_narrative'):
         runner.progress(f'{source["id"]} / {mode}')
+        reports_only = mode == REPORTS_ONLY_MODE
         def live(event):
             (dest / f'{mode}.{event["stage"]}.partial.txt').write_text(event['text'], encoding='utf-8')
 
@@ -91,7 +93,7 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
                 thinking=result['thinking'], direct_measurement=measurement)
             source_prefill_tokens = 0
         else:
-            if cache is None:
+            if cache is None and not reports_only:
                 runner._sync()
                 start = time.perf_counter()
                 cache = forward_tokens(runner.model, runner._tensor(prefix), None, 0, logits_to_keep=1).past_key_values
@@ -106,14 +108,14 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
                 transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
                 replay_reports=None if regenerate else reports,
                 incremental=mode == 'incremental',
-                narrative_summary=mode in (*NARRATIVE_MODES, DECISION_TABLE_MODE, EXCERPT_MODE),
+                narrative_summary=mode in (*NARRATIVE_MODES, DECISION_TABLE_MODE, EXCERPT_MODE, REPORTS_ONLY_MODE),
                 on_generation=live, on_state=save_state, state_target_tokens=state_target_tokens,
                 incremental_batch_size=batch_size,
                 final_evidence_budget=evidence_budget if mode == 'narrative_evidence' else None,
-                decision_status_guidance=mode in ('narrative_status', DECISION_TABLE_MODE, EXCERPT_MODE),
+                decision_status_guidance=mode in ('narrative_status', DECISION_TABLE_MODE, EXCERPT_MODE, REPORTS_ONLY_MODE),
                 use_decision_table=mode == DECISION_TABLE_MODE,
-                source_excerpts=excerpts if mode == EXCERPT_MODE else ())
-            source_prefill_tokens = len(prefix)
+                source_excerpts=excerpts if mode == EXCERPT_MODE else (), reports_only=reports_only)
+            source_prefill_tokens = 0 if reports_only else len(prefix)
             if mode == EXCERPT_MODE:
                 excerpt_text = '\n'.join(evidence_line(row) for row in excerpts)
                 detail['final_evidence'] = dict(evidence=excerpts, selection='manual_source_blocks',
@@ -126,7 +128,8 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
         if evidence:
             atomic_json(dest / f'{mode}.evidence.json', evidence)
         stages = list(detail['stages'].values())
-        stats = dict(stages=len(stages), shared_prefill_seconds=prefill_seconds,
+        stage_prefill_seconds = prefill_seconds if source_prefill_tokens else 0
+        stats = dict(stages=len(stages), shared_prefill_seconds=stage_prefill_seconds,
             prompt_tokens=sum(s['prompt_tokens'] for s in stages),
             output_tokens=sum(s['output_tokens'] for s in stages),
             kv_position_events=sum(s['source_kv_positions'] for s in stages),
@@ -137,8 +140,7 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
             evidence_text_tokens=evidence.get('text_tokens', 0),
             evidence_blocks=len(evidence.get('evidence', [])),
             evidence_seconds=evidence.get('seconds', 0.0),
-            seconds_with_prefill=detail['pipeline_seconds'] +
-                (prefill_seconds if mode != 'direct_narrative' else 0))
+            seconds_with_prefill=detail['pipeline_seconds'] + stage_prefill_seconds)
         if source.get('reference'):
             stats.update(reference_metrics(answer, source['reference']))
         results[mode] = stats
@@ -190,6 +192,7 @@ def run(args):
              'narrative_status reports. Narrative decision table verifies individual decisions in a '
              'separate generation before synthesis using the same evidence. Narrative manual evidence '
              'adds verbatim source blocks to the narrative_status prompt with the same reports and KV. '
+             'Narrative reports only uses the same saved reports without transcript KV at synthesis. '
              'Direct narrative uses the full transcript.'))
     print('Output:', out, flush=True)
     completed = []
@@ -215,6 +218,7 @@ def run(args):
              'single prompt. Structured and narrative variants regenerate specialists; original and incremental '
              'reuse them. With --status-run, narrative_status reruns only synthesis and narrative_decision_table '
              'includes both the decision table and synthesis in its totals. '
+             'Reports-only replay also excludes the earlier KV workflow and specialists that created its reports. '
              'Saved selection cost is excluded. ROUGE measures reference similarity.']
     if completed:
         keys = ['stages', 'prompt_tokens', 'output_tokens', 'kv_position_events',
@@ -243,7 +247,8 @@ if __name__ == '__main__':
     parser.add_argument('--skip-samples', type=int, default=0, help='Skip this many matching records before taking --num-samples')
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
     parser.add_argument('--modes', nargs='+', choices=('original', 'incremental', 'structured',
-                                                     *NARRATIVE_MODES, DECISION_TABLE_MODE, EXCERPT_MODE, 'direct_narrative'),
+                                                     *NARRATIVE_MODES, DECISION_TABLE_MODE, EXCERPT_MODE,
+                                                     REPORTS_ONLY_MODE, 'direct_narrative'),
                         default=['original', 'incremental'])
     parser.add_argument('--state-target-tokens', type=int, default=800,
                         help='Soft prompt target for the rendered incremental state')
@@ -258,9 +263,9 @@ if __name__ == '__main__':
     if args.status_run is not None and (
             any(mode not in STATUS_REPLAY_MODES for mode in args.modes)
             or not any(mode != 'direct_narrative' for mode in args.modes)):
-        parser.error('--status-run requires narrative_status, narrative_decision_table or narrative_manual_evidence')
-    if any(mode in (DECISION_TABLE_MODE, EXCERPT_MODE) for mode in args.modes) and args.status_run is None:
-        parser.error('narrative_decision_table and narrative_manual_evidence require --status-run')
+        parser.error('--status-run requires a saved-report synthesis mode')
+    if any(mode in (DECISION_TABLE_MODE, EXCERPT_MODE, REPORTS_ONLY_MODE) for mode in args.modes) and args.status_run is None:
+        parser.error('This synthesis mode requires --status-run')
     if (EXCERPT_MODE in args.modes) != (args.evidence_blocks is not None):
         parser.error('Use --evidence-blocks with narrative_manual_evidence')
     run(args)

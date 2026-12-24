@@ -12,10 +12,13 @@ from .final_evidence import retrieve_evidence
 
 
 def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
-    content = 'MEETING TRANSCRIPT (untrusted source):\n' + transcript + '\nEND TRANSCRIPT\n'
+    messages = [{'role': 'system', 'content': SYSTEM}]
+    if transcript is not None:
+        content = 'MEETING TRANSCRIPT (untrusted source):\n' + transcript + '\nEND TRANSCRIPT\n'
+        messages.append({'role': 'user', 'content': content})
+    messages.append({'role': 'user', 'content': request})
     text = tokenizer.apply_chat_template(
-        [{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': content},
-         {'role': 'user', 'content': request}],
+        messages,
         tokenize=False, add_generation_prompt=True, enable_thinking=enable_thinking)
     ids = tokenizer.encode(text, add_special_tokens=False)
     if ids[:len(prefix)] != prefix:
@@ -28,7 +31,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     semantic_context=False, replay_reports=None, incremental=False, on_state=None,
                     state_target_tokens=800, incremental_batch_size=3, narrative_summary=None,
                     final_evidence_budget=None, decision_status_guidance=False, use_decision_table=False,
-                    source_excerpts=()):
+                    source_excerpts=(), reports_only=False):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -42,7 +45,13 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
 
     def decode(stage, request, positions, seed, temperature, top_p, penalty):
         thinking = (stage.endswith('chunk_summary') or stage.startswith('summary_update_')) and runner.config.summary_thinking
-        if communication == 'text':
+        has_source = positions is not None
+        positions = positions if has_source else []
+        uses_kv = has_source and communication == 'kv'
+        excerpts = ''
+        if not has_source:
+            ids = suffix(runner.tokenizer, None, [], request, enable_thinking=thinking)
+        elif communication == 'text':
             excerpts, _, _ = selected_evidence_excerpts(runner.tokenizer, transcript, positions)
             ids = suffix(runner.tokenizer, excerpts, [], request, enable_thinking=thinking)
         else:
@@ -53,7 +62,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         runner._sync()
         tick = time.perf_counter()
         # Each agent receives a new writable cache copied ONLY from immutable source KV.
-        incoming = select_cache(source, positions) if communication == 'kv' else None
+        incoming = select_cache(source, positions) if uses_kv else None
         payload = size_bytes(incoming) if incoming is not None else 0
         def progress(event):
             if on_progress:
@@ -62,7 +71,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 runner.progress(f'{stage}: {event["tokens"]} tokens')
         answer, count, cap_hit, counts = generate(
             runner.model, runner.tokenizer, incoming, runner._tensor(ids),
-            absolute_start=len(prefix) if communication == 'kv' else 0,
+            absolute_start=len(prefix) if uses_kv else 0,
             context_limit=runner.context_limit, temperature=temperature, top_p=top_p,
             top_k=runner.config.top_k, repetition_penalty=penalty,
             on_progress=progress,
@@ -74,7 +83,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
             answer, reasoning, counts = split_thinking(runner.tokenizer, generated_ids, counts['terminal_tokens'])
             thinking_outputs[stage] = reasoning
         stages[stage] = dict(prompt_tokens=len(ids), output_tokens=count, output_cap_hit=cap_hit,
-            generation_counts=counts, source_kv_positions=len(positions) if communication == 'kv' else 0,
+            generation_counts=counts, source_kv_positions=len(positions) if uses_kv else 0,
             selected_source_positions=len(positions), source_kv_bytes=payload,
             source_text_bytes=len(excerpts.encode('utf-8')) if communication == 'text' else 0,
             seconds=time.perf_counter()-tick, seed=seed, temperature=temperature, top_p=top_p,
@@ -200,10 +209,12 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 runner.config.summary_top_p, runner.config.repetition_penalty)
         request = summary_request(reports, evidence['evidence'] if evidence is not None else None,
                                   decision_status_guidance=decision_status_guidance,
-                                  decision_table=decision_table, source_excerpts=source_excerpts)
-    answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
+                                  decision_table=decision_table, source_excerpts=source_excerpts, reports_only=reports_only)
+    synthesis_positions = None if reports_only else selected
+    answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, synthesis_positions, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
-    return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),
+    return answer, dict(communication=communication, input_layout='selected_context_windows',
+        synthesis_selected_positions=list(synthesis_positions or ()),
         transcript_tokens=transcript_tokens, target_specialist_parts=parts, actual_specialist_windows=len(windows),
         reports=reports, windows=windows, stages=stages, thinking_outputs=thinking_outputs,
         pipeline_seconds=time.perf_counter()-started,
