@@ -83,3 +83,12 @@ meeting_evaluation/output/*
 # Local thesis writing files
 /thesis_draft/
 /THESIS_OUTLINE_ZH.md
+/MEETING_SUMMARIZATION_EVALUATION_ZH.md
+
+# Local experiment records and results
+/12.20/
+/EXPERIMENT_1_ANALYSIS_EN.md
+/EXPERIMENT_1_ANALYSIS_ZH.md
+/EXPERIMENT_3_AMI100_FINAL_RESULTS_ZH.md
+/experiment_3/results/
+/sample_scores.xlsx

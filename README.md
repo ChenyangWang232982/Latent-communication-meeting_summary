@@ -6,7 +6,7 @@
 
 ### Thesis workflow
 
-The final thesis workflow, `narrative_status`, synthesizes window-ordered specialist reports with the selected source KV. The thesis replay also supports `direct_narrative` as the full-transcript baseline and `narrative_topics` as an ablation. See the [replay commands](experiment_3/README.md#论文最终-narrative-回放) and [thesis experiment records](12.20/V3至Narrative实验记录.md).
+The final thesis workflow, `narrative_status`, synthesizes window-ordered specialist reports with the selected source KV. The thesis replay also supports `direct_narrative` as the full-transcript baseline and `narrative_topics` as an ablation. See the [replay commands](experiment_3/README.md#论文最终-narrative-回放).
 
 ### CLI and streaming workflow
 
@@ -111,14 +111,13 @@ paired comparisons against existing Experiment 1 checkpoints.
 
 ### 论文最终工作流
 
-论文最终工作流 `narrative_status` 使用按窗口排列的局部报告与选中的原文 KV 进行汇总。回放入口同时保留全文单 Agent 对照 `direct_narrative` 和议题分组消融 `narrative_topics`。参见[回放指令](experiment_3/README.md#论文最终-narrative-回放)及[论文实验记录](12.20/V3至Narrative实验记录.md)。
+论文最终工作流 `narrative_status` 使用按窗口排列的局部报告与选中的原文 KV 进行汇总。回放入口同时保留全文单 Agent 对照 `direct_narrative` 和议题分组消融 `narrative_topics`。参见[回放指令](experiment_3/README.md#论文最终-narrative-回放)。
 
 ### 命令行与流式工作流
 
 正式入口已切换为 **V3 语义补充工作流**：每个已选证据窗口最多补充2个相关远端发言块，
 只生成 semantic 结果，不再额外生成 baseline。CLI 和 meeting_stream 使用相同默认工作流。
 [Experiment 3](experiment_3/README.md) 保留原窗口与随机对照用于消融和复现。
-本次 AMI99 配对结果及论文表述见 [实验记录](EXPERIMENT_3_AMI100_FINAL_RESULTS_ZH.md)。
 
 正式运行模块为 `receiver_kv_workflow`、`chunk_specialist_workflow`、`vector`，
 流式服务位于 `meeting_stream`。`experiment_1/2/3` 与 `meeting_evaluation` 用于

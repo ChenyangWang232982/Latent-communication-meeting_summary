@@ -5,7 +5,7 @@
 `python -m experiment_3.incremental_replay --source-run <saved-run> --modes narrative_status direct_narrative`
 在已保存的选择和窗口上生成论文最终按窗口工作流及单 Agent 对照。省略 `--modes` 时运行 `narrative_status`。
 议题分组消融通过 `--modes narrative_topics --status-run <status-replay>` 复用已保存的报告。
-历史汇总试验可通过 `ex5` 分支复现。正式结果见 [V3 至 Narrative 实验记录](../12.20/V3至Narrative实验记录.md#ami100-正式-llm-盲评与最终工作流)。
+历史汇总试验可通过 `ex5` 分支复现。
 
 
 ## 与单模型直接摘要对比：原始 AMI 三样本
