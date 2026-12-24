@@ -84,15 +84,6 @@ def run(args):
                     pair['conditions']['baseline']['answer'].splitlines(keepends=True),
                     pair['conditions']['semantic']['answer'].splitlines(keepends=True),
                     fromfile='baseline', tofile='semantic')), encoding='utf-8')
-            # Optional endpoint-pilot targets are used ONLY after generation, never in prompts.
-            key_path = args.input.parent / 'answer_key.json'
-            if key_path.exists():
-                key = json.loads(key_path.read_text(encoding='utf-8')).get(record.id)
-                if key and key['modified_source_sha256'] == hashlib.sha256(record.context.encode()).hexdigest():
-                    from experiment_2.challenge_samples.run import coverage
-                    atomic_json(case / 'target_coverage.json', {name: coverage(runner.tokenizer,
-                        record.context, result['selected_source_positions'], key, pair['conditions'][name]['detail']['windows'])
-                        for name in conditions})
         except Exception as exc:
             atomic_json(case / 'failure.json', dict(error_type=type(exc).__name__, error=str(exc)))
             print(f'{record.id}: {type(exc).__name__}: {exc}', flush=True)
@@ -112,8 +103,6 @@ def run(args):
     atomic_json(folder / 'status.json', dict(planned=len(records), completed_records=complete,
         completed_pairs=complete if len(conditions) == 2 else None,
         failed=len(records)-complete))
-    (folder / 'manual_review.csv').write_text('index,condition,target_correct,scope_errors,omissions,notes\n' +
-        ''.join(f'{i},{c},,,,\n' for i in range(len(records)) for c in conditions), encoding='utf-8-sig')
     print(f'Results: {folder}; completed records: {complete}/{len(records)}', flush=True)
     return folder
 

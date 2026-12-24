@@ -10,13 +10,6 @@ trade-off of the workflow, not a pure communication-representation intervention.
 embedding、分块 specialist 或独立 review，不加载 embedding 模型。
 标准自回归生成仍会使用模型内部 KV cache，这不属于跨 agent 的 latent communication。
 
-The main experiment is the direct baseline. A conventional map–reduce/hierarchical
-baseline is not implemented. A separate three-record AMI-derived endpoint pilot
-is documented in [challenge_samples/README.md](challenge_samples/README.md).
-
-主实验为直接概括基线；常规分块汇总尚未实现。另有独立的三条 AMI 首尾关联案例，
-它不是完整 challenge benchmark，也不混入真实会议自动指标。
-
 ## Shared controls / 保持一致的设置
 
 | Setting | Default |
@@ -176,7 +169,6 @@ both sides, no paired BERTScore difference is invented.
 - ROUGE uses the same unstemmed ASCII-token implementation as Experiment 1;
   source-support is only a lexical proxy, not a factuality score. Exact repeated
   bullets are diagnostic, not semantic redundancy.
-- No controlled challenge cases or human scores are synthesized by this module.
 
 ## Components and checks / 组件与验证
 

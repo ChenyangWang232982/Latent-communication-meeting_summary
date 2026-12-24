@@ -1,6 +1,5 @@
 import unittest
 import json
-import hashlib
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -212,21 +211,5 @@ class SupplementTest(unittest.TestCase):
             self.assertEqual(result['matches'][0]['block_id'], 1)
             self.assertEqual(result['selected_sha256'], 'fixed')
             self.assertFalse(list(out.rglob('*.summary.txt')))
-            transcript = 'Alice: proposal batteries\nBob: revision charging dock'
-            (case / 'source.json').write_text(json.dumps(dict(id='sample', transcript=transcript)), encoding='utf-8')
-            keys = root / 'answer_key.json'
-            keys.write_text(json.dumps(dict(sample=dict(
-                modified_source_sha256=hashlib.sha256(transcript.encode()).hexdigest(),
-                opening=dict(character_range=[0, 24]), closing=dict(character_range=[26, 52])))), encoding='utf-8')
-            with patch('vector.routing.SemanticRouter', return_value=router):
-                annotated = run(SimpleNamespace(run_dir=source, output_dir=root / 'annotated',
-                    embedding_model='unused', device='cpu', supplement_blocks=1,
-                    exclude_neighbor_blocks=0, answer_key=keys))
-            annotated_result = json.loads((annotated / '00000' / 'retrieval.json').read_text(encoding='utf-8'))
-            self.assertEqual(result, annotated_result)
-            diagnostics = json.loads((annotated / '00000' / 'target_diagnostics.json').read_text(encoding='utf-8'))
-            self.assertEqual(diagnostics['directions'][0]['raw_anchor_rank'], 1)
-
-
 if __name__ == '__main__':
     unittest.main()

@@ -34,7 +34,7 @@ BERTScore 更新日期：2026年11月23日。新增评分来自用户提供的�
 
 已读取各运行的 `manifest.json`、`runtime.json`、`summary.json`、`tokens.json`、`per_sample.csv`、`repetition.json` 以及全部 295 个 `samples/*.json`。核对结果：样本 ID 与 manifest 顺序一致；276 对的本地窗口位置、窗口数和最终汇总选中位置一致；每行输入/输出 token 加和正确；逐样本重算的 ROUGE 均值和 token 总量与汇总文件一致。四次运行的配置、代码指纹、Git commit 和 runtime 一致。
 
-初次整理时，数据目录中未包含 `evaluation/` 下的 BERTScore 补算结果；本次已根据用户提供的服务器输出补入四个数据集的 P/R/F1 汇总。`human_review.csv` 的评分栏仍未填写；可控挑战集人工核对目前仅为已确定的后续方案，尚未实施。报告不混入此前 3 样本、旧 routed_kv 或全局 KV + 原文块实验。
+初次整理时，数据目录中未包含 `evaluation/` 下的 BERTScore 补算结果；本次已根据用户提供的服务器输出补入四个数据集的 P/R/F1 汇总。`human_review.csv` 的评分栏仍未填写。报告不混入此前 3 样本、旧 routed_kv 或全局 KV + 原文块实验。
 
 ## 3. 工作流与可复现设置
 

@@ -7,13 +7,12 @@
 议题分组消融通过 `--modes narrative_topics --status-run <status-replay>` 复用已保存的报告。
 历史汇总试验可通过 `ex5` 分支复现。正式结果见 [V3 至 Narrative 实验记录](../12.20/V3至Narrative实验记录.md#ami100-正式-llm-盲评与最终工作流)。
 
-指标定义、80% 项目目标及三条开发案例结果见 [METRICS.md](METRICS.md)。
 
 ## 与单模型直接摘要对比：原始 AMI 三样本
 
 复用 `experiment_2` 单模型生成、统一 ROUGE/BERTScore 函数，以及配对 bootstrap。
 `experiment_3.evaluate` 只读已有结果，不调用生成模型，也不调用 AI judge。
-使用原始会议和原参考摘要；当前人工插入决策的挑战文件没有对应参考摘要，不能用于此评分。
+使用原始 AMI 会议和原参考摘要。
 
 以下从现有 AMI 输入中跳过前三条开发来源，固定接下来的三条。它们曾否用于其他研究需自行记录，
 按顺序跳过不等于官方数据集 held-out split。只在新文件不存在时执行准备；已有文件可直接复用。
@@ -118,27 +117,21 @@ V2 诊断发现三个开发案例的前后证据，双向独立检索都排第 1
 6. 最多补两个不同内容块，仍去重并保持原始 KV 位置。可能少于两个。
 
 这是无需训练的启发式；相对优势不是置信概率，也不能保证稀疏话题都获得名额。
-没有针对首尾位置、负责人、授权等词语或挑战目标的特殊规则。三条案例已用于开发，
-后续质量验证需要保留其他未用于调参的数据。
 
 ### Linux：先只测 V3 检索和排名
 
 ```bash
+SOURCE_RUN=/path/to/saved/ami/workflow/run
 python -m experiment_3.retrieve \
-  --run-dir test_result/experiment_3_endpoint_3/20261125_052753_701837 \
+  --run-dir "$SOURCE_RUN" \
   --output-dir test_result/experiment_3_retrieval_v3 \
   --embedding-model models/Qwen3-Embedding-0.6B \
   --device cuda \
   --supplement-blocks 2 \
-  --exclude-neighbor-blocks 1 \
-  --answer-key input/ami_endpoint_challenge_3/answer_key.json
+  --exclude-neighbor-blocks 1
 ```
 
 `matches.txt` 新增相对优势、多样性惩罚和最终 selection score。
-诊断保留 `absolute_v2_rank` 对照旧排序，新增 `nominated`、`window_selection_score`、
-`relative_advantage`、`redundancy`。`score` / `window_score` 仍是原信息加权证据分数，
-不能和新的 selection score 混用。候选未被锚点提出时记录
-`no_distinctive_anchor_nomination`，被多样性完全抑制时记录 `diversity_redundant`。
 确认候选有用后，原 `python -m experiment_3` 生成入口也会使用同一 V3 排序。
 
 ## 目的 / Purpose
@@ -191,8 +184,9 @@ score(candidate, anchor) = max(0, cosine) * sqrt(information(candidate) * inform
 ### 先用旧结果只检查检索（不跑 Qwen3-8B）
 
 ```bash
+SOURCE_RUN=/path/to/saved/ami/workflow/run
 python -m experiment_3.retrieve \
-  --run-dir test_result/experiment_3_endpoint_3/20261125_052753_701837 \
+  --run-dir "$SOURCE_RUN" \
   --output-dir test_result/experiment_3_retrieval_v2 \
   --embedding-model models/Qwen3-Embedding-0.6B \
   --device cuda \
@@ -201,91 +195,21 @@ python -m experiment_3.retrieve \
 ```
 
 读取旧审计保存的块原文、精确选择位置、原窗口，仅执行 embedding 和新排序。
-不会重跑全文 prefill、selector 或生成，不读取挑战答案作为检索输入。
+回放只运行 embedding 和检索排序。
 每条样本输出 `matches.txt`（匹配双方原文、分数）与 `retrieval.json`（位置、元数据）。
 旧版未保存向量，故此入口需要重新编码块文本；审计字符片段与在线 tokenizer.decode
 在边界可能略有差异。不要把本入口耗时当成在线复用向量的耗时。
 先检查相关发言是否真正连上，再用下面原有成对命令重新生成，output-dir 改成新目录。
-
-### 目标关联的离线排名诊断
-
-V2 已修复短发言占位，但三个挑战目标仍未入选。因此先诊断，不继续调整检索规则。
-加 `--answer-key` 后，在普通检索结束后，才将注释字符范围映射到 speaker blocks：
-
-```bash
-python -m experiment_3.retrieve \
-  --run-dir test_result/experiment_3_endpoint_3/20261125_052753_701837 \
-  --output-dir test_result/experiment_3_retrieval_diagnostic \
-  --embedding-model models/Qwen3-Embedding-0.6B \
-  --device cuda \
-  --supplement-blocks 2 \
-  --exclude-neighbor-blocks 1 \
-  --answer-key input/ami_endpoint_challenge_3/answer_key.json
-```
-
-`--run-dir` 仍指向原始成对生成结果，不能指向仅检索的 V2 目录。
-每个样本新增 `target_diagnostics.txt` / `.json`，检查双向关联而不假设目标一定是首尾块：
-
-| 字段 | 含义 |
-|---|---|
-| `raw_anchor_rank` | 以该目标发言为锚点，正确关联按原始余弦的排名 |
-| `weighted_anchor_rank` | 同一候选池按信息加权分数的排名 |
-| `raw_top_candidates` / `weighted_top_candidates` | 两种排名前五的分数和原文 |
-| `window_candidate_rank` | 在实际窗口所有锚点竞争后的排名，应用生产排除规则 |
-| `window_distinct_rank` | 再去除相同候选内容后的排名，实际取前 K 项 |
-| `exclusion_reasons` | 已在窗口内、邻居排除、相同内容、空内容或无正分等 |
-| `actually_supplemented` | 普通检索是否实际补入该目标块 |
-
-排名从 1 开始；null 表示不在该候选池，不赋零排名。独立锚点排名的候选池是所有
-已选远距离块，未先过滤短句，便于观察原始语义与信息加权的区别；实际窗口排名则复用
-生产检索的同一个函数。目标未被全局选中时明确报告，不把缺失证据当成 embedding 错误。
-
-只用答案文件里的样本标识、原文 hash 和字符范围，不用答案内容或期望结论加权。
-原文不匹配时跳过该样本的诊断并记录原因。目标注释可用于开发诊断，不能据此反复调参
-后仍将这些案例称为未见测试。此步骤不改变匹配结果、KV 选择或生成工作流。
 
 **边界：**语义组局部上下文更多，本实验不是等量证据对照。相似不等于赞成、真值或重要性。
 它不能找回未选中的发言，也不能证明模型内部注意力被改善。
 来源块 ID 只是提示元数据，不是在 KV 内插入的文字锚点；不要把生成的块引用当可靠标签。
 原始位置保序不能保证模型正确理解所有跨块关系。下一步若有收益，应补等量非语义证据对照。
 
-## Linux：已有三条挑战样本
+## Linux：AMI 实验与单会议
 
-扩展的 **20 条新挑战、三组运行和目标核对导出**见 [CHALLENGES.md](CHALLENGES.md)。
-一键入口：`bash experiment_3/run_challenges.sh`。旧三条仍保留用于开发溯源。
-已完成运行的统计、逐例观察及计时干扰说明见
-[20 条挑战分析报告](../EXPERIMENT_3_CHALLENGE20_ANALYSIS_ZH.md)。
-新增长度匹配随机对照（复用旧选择，只生成 random 组）：见 [RANDOM_CONTROL.md](RANDOM_CONTROL.md)。
-后续统一使用原始 **AMI100** 的分步生成、单模型对照、随机补充及统一评分命令见 [AMI100.md](AMI100.md)。
-自动依次执行这些任务、保存日志与整步续跑见 [TASK_QUEUE.md](TASK_QUEUE.md)。
-若要只用原 AMI 摘要粗看 ROUGE/BERTScore，使用独立的 `experiment_3.rescore_challenges`，
-命令与参考边界见 [CHALLENGES.md](CHALLENGES.md#可选用原摘要粗看参考相似度不重跑工作流)。
-
-```bash
-conda activate latent-agents
-cd /root/autodl-tmp/Latent-communication-meeting_summary
-
-python -m experiment_3 \
-  --input input/ami_endpoint_challenge_3/meetings.jsonl \
-  --output-dir test_result/experiment_3_endpoint_3 \
-  --num-samples 3 \
-  --model Qwen/Qwen3-8B \
-  --device cuda \
-  --role-budget-ratio 0.25 \
-  --speaker-neighbor-blocks 1 \
-  --vector-routing \
-  --embedding-model models/Qwen3-Embedding-0.6B \
-  --supplement-blocks 2 \
-  --exclude-neighbor-blocks 1 \
-  --seed 12 \
-  --summary-seed 42
-```
-
-若文件不存在，先按 `experiment_2/challenge_samples/README.md` 准备；已有目录不需要重建。
-这里的答案只在生成后用于覆盖检查，不进入提示词。旧会议参考摘要不适用于人工插入的决策，
-因此不自动为挑战样本计算 ROUGE/BERTScore，也不把目标正确性自动判为通过。
-
-## Linux：meeting1 或真实数据
+完整 AMI 批次的分步流程见 [AMI100.md](AMI100.md)，自动执行和续跑见 [TASK_QUEUE.md](TASK_QUEUE.md)。
+等量随机补充说明见 [RANDOM_CONTROL.md](RANDOM_CONTROL.md)。
 
 ```bash
 python -m experiment_3 \
@@ -310,7 +234,6 @@ python -m experiment_3 \
 | `manifest.json` | 配置、输入文件 SHA-256、样本顺序 |
 | `status.json` | 完成对数与失败数 |
 | `metrics.csv` | 各组逻辑 token、独立运行估算耗时、KV 位置事件和字节 |
-| `manual_review.csv` | 空白人工判定表，不预填模型正确性 |
 | `00000/source.json` | 原文、参考摘要与原 ID |
 | `00000/selection.json` | 两组共用的精确选中位置及 hash、routing audit |
 | `00000/baseline.summary.txt` | 无语义补充的最终摘要 |
@@ -318,7 +241,6 @@ python -m experiment_3 \
 | `00000/summary.diff.txt` | 两组最终摘要的文本差异，不是正确性评分 |
 | `00000/*.specialists.json` | 窗口、primary/supplement block IDs、匹配分数、报告与各阶段成本 |
 | `00000/*.metrics.json` | 单组成本 |
-| `00000/target_coverage.json` | 若同目录有匹配的挑战答案：端点保留及同窗覆盖 |
 | `00000/*.partial.txt` | 实时生成内容 |
 | `00000/failure.json` | 若失败，记录原因；不赋零质量分 |
 
@@ -328,11 +250,11 @@ baseline 不计补充检索开销，semantic 计入该开销；这是从共享�
 KV payload 是逐阶段逻辑张量字节，不是网络流量；重复访问 KV 也仍有注意力计算。
 没有测量各组独立显存峰值。不要用这里推断 baseline 不加载 embedding 时的部署显存。
 
-人工检查：先看目标在两组是否被选中，再看是否同窗，最后看局部报告与最终摘要。
+人工检查：先核对两组选中的原文，再查看局部报告和最终摘要。
 记录负责人、条件、数量、范围与决策状态错误，不能只判断有没有提到主题。
 
 ## CPU tests (no models downloaded)
 
 ```bash
-python -B -m unittest experiment_3.tests.test_supplement experiment_3.tests.test_diagnostics
+python -B -m unittest experiment_3.tests.test_supplement
 ```

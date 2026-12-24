@@ -1,6 +1,6 @@
 # V3 的随机补充对照
 
-问题：同窗覆盖改善来自语义关联选择，还是单纯增加局部上下文？
+在原始 AMI 上比较语义补充与长度匹配的随机补充对摘要质量的影响。
 
 复用已保存的 baseline 和 semantic 结果，仅新生成 random。全局 selected positions、原始窗口、
 最终全局 KV、模型、阶段提示词和生成 seed 不重新选择。为了获得可读取的源 KV，新进程仍需
@@ -23,10 +23,6 @@
 这不应人为排除，否则是在刻意削弱随机组；`same_supplement_set` 和重合块数会如实记录。
 该组是以长度/块数为条件的随机对照，不是从所有远距离块中无条件均匀抽样。
 
-本批 20 条的离线方案核对（不加载生成模型、不查看目标命中）中，197/197 个窗口均匹配到
-相同补充 token 数，合计两组各 24,275 个补充 positions；23 个非空窗口选中了与 V3 相同的
-补充集合。这是抽样方案检查，不是随机组摘要质量或覆盖率结果。
-
 random_seed=7 只控制证据抽样，生成仍继承旧配置，不混用两种 seed。单个随机 seed 是初步对照；
 若用于较强的确认性结论，应预先固定多个随机 seed，避免只挑其中一个结果。
 
@@ -38,14 +34,13 @@ random_seed=7 只控制证据抽样，生成仍继承旧配置，不混用两种
 conda activate latent-agents
 cd /root/autodl-tmp/Latent-communication-meeting_summary
 
-SOURCE_RUN=test_result/experiment_3_challenge20/20261126_001225_109957/workflow/20261126_001350_993226
+SOURCE_RUN=/path/to/saved/ami/workflow/run
 
 python -m experiment_3.random_control \
   --source-run "$SOURCE_RUN" \
   --output-dir test_result/experiment_3_random_control_3_seed7 \
   --num-samples 3 \
   --random-seed 7 \
-  --answer-key input/ami_endpoint_challenge_20_v1/answer_key.json \
   --device cuda
 ```
 
@@ -57,25 +52,21 @@ snapshot 路径及配置对象报告的 revision，避免把本地快照加载�
 脚本检查源位置映射和关键生成代码是否与旧对照一致；如提示不一致，应先查明版本差异，
 不能跳过检查后仍称只有证据选择改变。
 
-只看补充量偏差、不加载模型：给上述命令加 `--plan-only`；此时不生成摘要或覆盖结论。
+只看补充量偏差、不加载模型：给上述命令加 `--plan-only`；此时只生成匹配方案。
 
 ## 输出
 
 每次生成一个时间戳目录：
 
-- `comparison.txt`：三个方法在本次可核对案例上的同窗覆盖及 token 匹配偏差。
+- `comparison.txt`：随机组与语义组补充 token 的匹配偏差。
 - `window_matching.csv`：逐窗口补充块数和 token 量偏差。
 - `00000/random.summary.txt`：随机组最终摘要。
 - `00000/random.specialists.json`：局部报告、源位置与阶段记录。
 - `00000/random.windows.json`：生成前冻结的抽样结果。
-- `00000/target_coverage.json`：生成后才读取答案坐标，计算输入覆盖。
 - `00000/random.metrics.json`：逻辑 token 事件与 replay 阶段成本。
 - `status.json`、`failure.json`：完成与失败信息。
 
-本次覆盖的 baseline/semantic 使用相同案例的旧记录，不拿完整 20 条均值对比前三条随机组。
 新 random 的耗时不含 selector/embedding，显存中也不加载 embedding，不能与旧全流程耗时/显存
 直接比较。shared logical input 事件为旧工作流继承的独立运行记账，不代表本次重新执行过 probes。
-最终目标正确性仍需按固定答案核对，覆盖率不是正确率。
 
-三条检查后，将 `--num-samples 3` 改为 `--num-samples 0`，输出目录换成
-`test_result/experiment_3_random_control_20_seed7` 即可生成全部 20 条随机组。
+将 `--num-samples 3` 改为 `--num-samples 0` 可对完整 AMI 批次运行随机组。

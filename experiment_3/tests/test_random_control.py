@@ -95,7 +95,7 @@ class RandomEvidenceTest(unittest.TestCase):
                 def _sync(self): pass
                 def _tensor(self,ids): return ids
             args=SimpleNamespace(source_run=old,num_samples=0,output_dir=root/'new',random_seed=7,
-                                 match_trials=10,plan_only=False,device='cpu',answer_key=None)
+                                 match_trials=10,plan_only=False,device='cpu')
             detail=dict(stages=dict(local=stage,final=stage),pipeline_seconds=.1)
             with patch('experiment_3.random_control.saved_evidence',return_value=(
                     [[1],[2]],{0:'Alpha: Original first.',1:'Beta: Different last.'},[base],selection)), \

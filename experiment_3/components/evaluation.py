@@ -31,8 +31,7 @@ def workflow_samples(run_dir):
         if source['id'] != sample_id:
             raise ValueError(f'Workflow ID mismatch: {case}')
         if not source['reference'].strip():
-            raise ValueError(f'{sample_id}: no reference summary. Use original meetings with references; '
-                             'do not score inserted challenge decisions against unchanged AMI summaries.')
+            raise ValueError(f'{sample_id}: no reference summary. Use original meetings with references.')
         item = dict(source=source['transcript'], reference=source['reference'], conditions={})
         for condition in conditions:
             answer = (case / f'{condition}.summary.txt').read_text(encoding='utf-8').strip()

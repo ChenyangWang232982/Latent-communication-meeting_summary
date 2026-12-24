@@ -127,7 +127,7 @@ def run(args):
         model_revision=expected_revision or reported_revision,
         config_reported_revision=reported_revision, model_identity=model_identity,
         effective_config=asdict(config), embedding_loaded=False))
-    completed, coverage_rows = 0, []
+    completed = 0
     for index, (case, target, src, blocks, selection, old_detail, windows) in enumerate(plans):
         try:
             transcript = src['transcript']
@@ -168,19 +168,6 @@ def run(args):
                 replay_generation_seconds=detail['pipeline_seconds'],
                 timing_note='Replay excludes selection/embedding; not full standalone workflow latency. '
                             'Logical shared-input accounting is inherited for comparability, not reexecuted probes.'))
-            # Target annotations are read only AFTER selection and generation.
-            if args.answer_key:
-                key = read(args.answer_key)[src['id']]
-                if key['modified_source_sha256'] != sha256(transcript.encode()):
-                    raise ValueError('Answer annotation does not match source')
-                from experiment_2.challenge_samples.run import coverage
-                random_cov = coverage(runner.tokenizer, transcript, selected, key, windows)
-                atomic_json(target/'target_coverage.json', dict(random=random_cov))
-                old_cov = read(case/'target_coverage.json')
-                coverage_rows.append(dict(id=src['id'],
-                    baseline=old_cov['baseline']['both_in_same_local_window'],
-                    semantic=old_cov['semantic']['both_in_same_local_window'],
-                    random=random_cov['both_in_same_local_window']))
             completed += 1
         except Exception as exc:
             atomic_json(target/'failure.json', dict(error_type=type(exc).__name__, error=str(exc)))
@@ -191,22 +178,13 @@ def run(args):
         atomic_json(output/'status.json', dict(planned=len(ids), eligible=len(plans), skipped_source_ids=skipped,
             completed=completed, failed=index+1-completed, processed=index+1))
         print(f'{index+1}/{len(plans)} random control processed', flush=True)
-    with (output/'coverage_comparison.csv').open('w', encoding='utf-8-sig', newline='') as handle:
-        writer = csv.DictWriter(handle, fieldnames=['id', 'baseline', 'semantic', 'random'])
-        writer.writeheader(); writer.writerows(coverage_rows)
     lines = ['Random evidence control: historical baseline/semantic versus new random',
         f'Completed random generations: {completed}/{len(plans)} eligible; source planned={len(ids)}; skipped={len(skipped)}',
-        f'Coverage-evaluable paired cases: {len(coverage_rows)}',
         f'Exact token-count-matched windows: {sum(r["absolute_position_difference"]==0 for r in rows)}/{len(rows)}',
         f'Total supplementary positions: semantic={total_target}; random={total_actual}',
         f'Mean absolute per-window position mismatch: {mean(r["absolute_position_difference"] for r in rows):.3f}',
         f'Same supplement set as semantic (including empty sets): {sum(r["same_supplement_set"] for r in rows)}/{len(rows)}',
-        'Coverage is evidence organization, not final factual accuracy. No target answers enter selection.',
         'Replay timing excludes selectors and embedding; do not compare it to saved standalone latency.']
-    if coverage_rows:
-        for condition in ('baseline', 'semantic', 'random'):
-            hits = sum(r[condition] for r in coverage_rows)
-            lines.append(f'{condition}: {hits}/{len(coverage_rows)} = {hits/len(coverage_rows):.1%}')
     (output/'comparison.txt').write_text('\n'.join(lines)+'\n', encoding='utf-8')
     print('\n'.join(lines), flush=True)
     return output
@@ -219,7 +197,6 @@ if __name__=='__main__':
     parser.add_argument('--num-samples', type=int, default=3, help='0 means all saved cases')
     parser.add_argument('--random-seed', type=int, default=7)
     parser.add_argument('--match-trials', type=int, default=512)
-    parser.add_argument('--answer-key', type=Path)
     parser.add_argument('--device', default='cuda')
     parser.add_argument('--plan-only', action='store_true', help='Audit budgets without model loading or generation')
     args = parser.parse_args()

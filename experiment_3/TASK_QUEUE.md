@@ -96,7 +96,6 @@ nohup python -u -m experiment_3.task_queue \
 
 ## 指标边界
 
-沿用 [AMI100.md](AMI100.md) 的定义：ROUGE/BERTScore 是参考相似度，不是事实正确率；
-未标注真实 AMI 的必要证据，不给这 100 条自动计算挑战集同窗覆盖率；随机 replay 的完整流水线
-耗时为 N/A，不把省略 selection/embedding 后的速度与完整工作流直接比较。
+沿用 [AMI100.md](AMI100.md) 的定义。ROUGE/BERTScore 衡量参考相似度。随机 replay 省略
+selection 和 embedding，完整流水线耗时记为 N/A。
 目标决策、负责人和条件是否正确仍需另行核对，队列不会调用 AI judge 自动判为通过。

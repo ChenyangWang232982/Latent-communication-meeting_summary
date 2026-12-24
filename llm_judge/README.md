@@ -73,7 +73,7 @@ cat test_result/quality_ami6_narrative/llm_judge/summary.txt
 - `summary.txt`、`summary.json`、`per_sample.csv` 汇总已完成配对结果。
 - API 或结构化响应失败后停止，重跑原指令续接。未完成配对不计入质量均值。API usage 汇总限于已完成配对。
 
-这项评分遵循固定 rubric 和双顺序比较思想。论文中应描述为独立的 LLM-based evaluation，与既有人类标注、挑战集和自动相似度指标共同报告。参考 [Zheng et al., 2023](https://arxiv.org/abs/2306.05685) 及 [MESA, 2025](https://aclanthology.org/2025.coling-industry.48/)。
+这项评分遵循固定 rubric 和双顺序比较思想。论文中应描述为独立的 LLM-based evaluation，与既有人类标注和自动相似度指标共同报告。参考 [Zheng et al., 2023](https://arxiv.org/abs/2306.05685) 及 [MESA, 2025](https://aclanthology.org/2025.coling-industry.48/)。
 
 ## 关键内容与最终决策状态评估
 

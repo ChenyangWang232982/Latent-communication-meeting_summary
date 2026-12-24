@@ -34,7 +34,7 @@ Each dataset is capped at 100 records; ICSI and Committee use all 59 and 36 reco
 
 Inputs include each run’s `manifest.json`, `runtime.json`, `summary.json`, `tokens.json`, `per_sample.csv`, `repetition.json`, and all 295 `samples/*.json` checkpoints. Checks passed for manifest ID order, identical local window positions/counts and synthesis selection across all 276 pairs, token component arithmetic, and agreement between per-record calculations and reported ROUGE means/token totals. Configuration, code fingerprints, Git commit, and runtime match across the four runs.
 
-The originally supplied directory did not include BERTScore rescoring artifacts under `evaluation/`. Dataset-level P/R/F1 summaries have now been added from user-provided server output. Rating fields in `human_review.csv` remain unfilled; manual checking of a controlled challenge set is an agreed future plan, not an implemented evaluation. Earlier three-record pilots, the retired routed_kv baseline, and the global-KV-plus-raw-part experiment are not mixed into these results.
+The originally supplied directory did not include BERTScore rescoring artifacts under `evaluation/`. Dataset-level P/R/F1 summaries have now been added from user-provided server output. Rating fields in `human_review.csv` remain unfilled. Earlier three-record pilots, the retired routed_kv baseline, and the global-KV-plus-raw-part experiment are not mixed into these results.
 
 ## 3. Workflow and reproducible settings
 

@@ -11,9 +11,7 @@ V3 验证、角色分工、重组、增量汇总与 Narrative 的逐项排查，
 V3 对完整会议做一次 prefill，从全文 KV 中筛选发言块，按会议顺序形成窗口，再给每个窗口补充跨时间段的相关发言。窗口 specialist 生成局部报告，最终 agent 结合全局 Selected KV 和按时间排列的报告写摘要。这个设计希望让分散在会议不同位置的证据出现在同一个局部推理上下文中。
 
 - **原始 AMI 历史对照。** 四组共有 99 条完成配对。V3 语义补充与单 Agent 的 ROUGE-L 分别为 **0.1128、0.1092**，BERTScore F1 分别为 **0.8313、0.8263**。语义补充相对原窗口 baseline、等量随机补充的参考相似度差值区间跨零。该批摘要采用分节格式，结果可作为 V3 历史背景。[AMI100 实验记录](../EXPERIMENT_3_AMI100_FINAL_RESULTS_ZH.md)
-- **可控挑战集。** 在决策修订、条件等首尾证据挑战中，语义补充的证据同窗覆盖为 **19/20**，原窗口和等量随机补充分别为 **0/20、2/20**。随机组在 197 个窗口逐窗匹配补充 token 数，总补充位置事件同为 24,275。在另一批同名、双称谓互补属性挑战中，语义补充的同窗覆盖分别为 **9/20、10/20**。覆盖率衡量必要证据能否一并进入 specialist 上下文，最终答案还需要独立核对。[首尾挑战记录](../EXPERIMENT_3_CHALLENGE20_ANALYSIS_ZH.md) · [互补属性挑战记录](../EXPERIMENT_4_ATTRIBUTE_CHALLENGES_ANALYSIS_ZH.md)
 
-这些结果把研究问题分成了两步。第一步是能否为局部模型凑齐证据。第二步是模型能否正确理解证据关系，并在最终摘要中保留结果。互补属性挑战中曾出现局部报告自行添加否定，把两个可同时成立的属性当成前后纠正。这说明即使证据同窗，生成阶段仍可能改写事实关系。
 
 ## 2. 从 V3 到 Narrative 的主要尝试
 
@@ -64,7 +62,7 @@ flowchart TD
 
 **参考相似度可能与关键信息保留呈负相关。** SIEVE 在固定长度的 MeetingBank 摘要中发现，ROUGE-L 和 BERTScore 与其信息角色保留指标（Presence）呈弱相关，部分比较呈负相关。该批参考摘要对主题和行动细节覆盖较多，对其他信息角色覆盖较少。论文里应将这个发现限定在该项研究所测的角色保留与实验条件。对本项目的 AMI 10 对，目前观察到的是**指标排序不一致**：单 Agent 的 ROUGE-L 和 BERTScore 均值较高，工作流的 AlignScore 均值较高。该组均值尚未提供逐样本相关系数，不能用来断言 AMI 上存在统计意义的负相关。[Nagasawa 与 Shibayama，2026，SIEVE](https://aclanthology.org/2026.findings-aacl.184/)
 
-正式结果宜分项呈现参考相似度、来源一致性、LLM 裁判及生成效率。语义机制的证据同窗覆盖率仍可独立报告。同一比较使用相同会议交集，失败或缺失样本单列。实验环境为 QAEval 兼容旧依赖、补齐 BART 缓冲区以及为 AlignScore 建立独立环境的记录见 [评分安装与复现](../meeting_evaluation/README.md)。[DeepSeek 裁判协议](../llm_judge/README.md) · [评估文献总表](../MEETING_SUMMARIZATION_EVALUATION_ZH.md)
+正式结果宜分项呈现参考相似度、来源一致性、LLM 裁判及生成效率。同一比较使用相同会议交集，失败或缺失样本单列。实验环境为 QAEval 兼容旧依赖、补齐 BART 缓冲区以及为 AlignScore 建立独立环境的记录见 [评分安装与复现](../meeting_evaluation/README.md)。[DeepSeek 裁判协议](../llm_judge/README.md) · [评估文献总表](../MEETING_SUMMARIZATION_EVALUATION_ZH.md)
 
 ## 5. 已完成的量化结果
 
