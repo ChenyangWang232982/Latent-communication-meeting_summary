@@ -1,4 +1,4 @@
-# Semantic-Assisted KV Meeting Summarization
+# Evidence-Guided Meeting Synthesis via Semantic-Assisted KV Communication
 
 [English](#english) · [中文](#中文)
 
