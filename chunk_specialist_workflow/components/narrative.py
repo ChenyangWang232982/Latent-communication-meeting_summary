@@ -58,14 +58,38 @@ NARRATIVE_OUTPUT = (
 DIRECT_NARRATIVE_REQUEST = NARRATIVE_TASK + 'Use the full meeting transcript as source evidence. ' + NARRATIVE_OUTPUT
 
 
-def summary_request(reports, evidence=None, *, decision_status_guidance=False):
+def local_reports_context(reports):
+    return (
+        '\nBEGIN CHRONOLOGICAL LOCAL SUMMARIES\n' +
+        json.dumps(reports, ensure_ascii=False) + '\nEND CHRONOLOGICAL LOCAL SUMMARIES'
+    )
+
+
+def decision_table_request(reports):
+    return (
+        'Use the selected source to record consequential decisions and unresolved choices. '
+        'Use the chronological local summaries as unverified pointers. Write one row per option '
+        'and scope, including each option explicitly ruled out in a group. Cover important earlier '
+        'choices revisited later. Distinguish adopting, rejecting, retaining, deferring, and merely '
+        'proposing or evaluating an option. If the evidence is insufficient, mark its status unclear. '
+        'Identify the latest explicit evidence for each option. Keep conditions attached to the '
+        'option and decision they actually modify. Supplementary blocks can come from other times, '
+        'so report order alone does not establish a revision. '
+        'Return only a compact Markdown table in the source language with four columns: '
+        'option and scope, final supported status, applicable condition, and supporting window or '
+        'source block with a short evidence description. Use only supplied IDs, and mark the '
+        'location unknown when you cannot identify it. Keep rows in source order where known.' +
+        local_reports_context(reports)
+    )
+
+
+def summary_request(reports, evidence=None, *, decision_status_guidance=False, decision_table=None):
     request = (
         NARRATIVE_TASK +
         'The selected source context is authoritative; the local summaries below are unverified notes. '
         'They are ordered by primary window. Supplementary blocks may come from earlier or later '
         'points, so use actual source order to resolve revisions. ' + NARRATIVE_OUTPUT +
-        '\nBEGIN CHRONOLOGICAL LOCAL SUMMARIES\n' +
-        json.dumps(reports, ensure_ascii=False) + '\nEND CHRONOLOGICAL LOCAL SUMMARIES'
+        local_reports_context(reports)
     )
     if evidence is not None:
         request += (
@@ -81,4 +105,12 @@ def summary_request(reports, evidence=None, *, decision_status_guidance=False):
         )
     if decision_status_guidance:
         request += FINAL_DECISION_STATUS
+    if decision_table is not None:
+        request += (
+            '\nUse this draft decision table to check coverage. Verify its rows against the selected '
+            'source and preserve each supported material status in the prose. Correct or omit rows '
+            'the source does not support. Cover other important meeting content using the local '
+            'summaries and source. Return the narrative only. '
+            '\nBEGIN DRAFT DECISION TABLE\n' + decision_table + '\nEND DRAFT DECISION TABLE'
+        )
     return request

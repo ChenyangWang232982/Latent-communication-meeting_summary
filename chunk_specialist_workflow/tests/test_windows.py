@@ -69,6 +69,24 @@ class ChunkSpecialistTest(unittest.TestCase):
         self.assertIn(handoff, request)
         self.assertIn('each qualifier next to the specific option it modifies', request)
 
+        table = '| LCD | ruled out | none | window 1 |'
+        table_output = (table, 2, False, dict(answer_tokens=1, terminal_tokens=1))
+        with patch(target+'suffix', return_value=[9]) as suffix, \
+             patch(target+'generate', side_effect=[table_output, outputs[-1]]), \
+             patch(target+'select_cache', return_value=[]) as select:
+            answer, replay = run_specialists(runner, 'source', [0, 1, 2], [0], [0, 1, 2],
+                object(), [], transcript_tokens=2048, windows=windows, semantic_context=True,
+                replay_reports=result['reports'], decision_status_guidance=True, use_decision_table=True)
+        self.assertEqual(list(replay['stages']), ['decision_table', 'chunk_summary'])
+        self.assertEqual(replay['decision_table'], table)
+        self.assertEqual(replay['reports'], result['reports'])
+        self.assertEqual(answer, 'Final narrative')
+        self.assertEqual([call.args[1] for call in select.call_args_list], [[0, 1, 2], [0, 1, 2]])
+        table_prompt, summary_prompt = [call.args[3] for call in suffix.call_args_list]
+        self.assertIn(handoff, table_prompt)
+        self.assertIn(request, summary_prompt)
+        self.assertIn(table, summary_prompt)
+
     def test_text_control_uses_identical_windows_requests_and_decoding_without_source_cache(self):
         import torch
         from receiver_kv_workflow.engine import ReceiverKVConfig

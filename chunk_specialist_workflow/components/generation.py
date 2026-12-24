@@ -7,7 +7,7 @@ from receiver_kv_workflow.cache import generate, select_cache, size_bytes
 from .windows import selected_windows, target_parts
 from .thinking import split_thinking
 from .incremental import empty_state, parse_state, render_state, update_request
-from .narrative import LOCAL_DECISION_STATUS, LOCAL_REQUEST, summary_request
+from .narrative import LOCAL_DECISION_STATUS, LOCAL_REQUEST, decision_table_request, summary_request
 from .final_evidence import retrieve_evidence
 
 
@@ -27,7 +27,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
                     semantic_context=False, replay_reports=None, incremental=False, on_state=None,
                     state_target_tokens=800, incremental_batch_size=3, narrative_summary=None,
-                    final_evidence_budget=None, decision_status_guidance=False):
+                    final_evidence_budget=None, decision_status_guidance=False, use_decision_table=False):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -185,6 +185,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     'from earlier or later source blocks. Use source order, not report order alone, '
                     'when interpreting revisions. Block IDs are provenance hints, not verified citations.')
     evidence = None
+    decision_table = None
     if narrative:
         if final_evidence_budget:
             runner.progress('Final summary semantic evidence retrieval started')
@@ -192,8 +193,13 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 prefix, blocks, selected, reports, budget=final_evidence_budget)
             runner.progress(f'Final evidence: {len(evidence["evidence"])} blocks, '
                             f'{evidence["text_tokens"]} text tokens')
+        if use_decision_table:
+            decision_table = decode('decision_table', decision_table_request(reports), selected,
+                runner.config.summary_seed, runner.config.summary_temperature,
+                runner.config.summary_top_p, runner.config.repetition_penalty)
         request = summary_request(reports, evidence['evidence'] if evidence is not None else None,
-                                  decision_status_guidance=decision_status_guidance)
+                                  decision_status_guidance=decision_status_guidance,
+                                  decision_table=decision_table)
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
     return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),
@@ -201,4 +207,5 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         reports=reports, windows=windows, stages=stages, thinking_outputs=thinking_outputs,
         pipeline_seconds=time.perf_counter()-started,
         text_payload_bytes=len(local_reports_text.encode('utf-8')),
-        **({'final_evidence': evidence} if evidence is not None else {}))
+        **({'final_evidence': evidence} if evidence is not None else {}),
+        **({'decision_table': decision_table} if decision_table is not None else {}))
