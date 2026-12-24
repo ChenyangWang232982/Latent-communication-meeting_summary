@@ -132,6 +132,26 @@ flowchart TD
 
 单 Agent 与参考摘要之间的词面和语义相似度更高，Narrative 工作流的平均来源对齐分数更高。差值由表内四位小数计算。配对统计待根据逐样本结果计算。
 
+### AMI100 三组 AlignScore 配对实验
+
+计划评估 100 场 AMI 会议，三种条件均有可用摘要的会议共 **99 场**。样本 **109** 从共同配对集中排除，评分汇总未记录具体原因。AlignScore 使用会议原文和生成摘要，采用 RoBERTa-large 官方 checkpoint 与 `nli_sp`。
+
+| 条件 | 最终汇总输入 | 平均 AlignScore |
+|---|---|---:|
+| 按窗口工作流 `narrative_status` | 按窗口排列的 Specialist 报告与 Selected KV | **0.7189** |
+| 按议题工作流 `narrative_topics` | 同一批报告按句子语义分组，组内按窗口排序，相似度阈值为 0.65，复用同一 Selected KV | 0.7177 |
+| 单 Agent `direct_narrative` | 完整会议原文 | 0.6957 |
+
+| 配对比较（左减右） | 平均差 | 中位数差 | 配对 bootstrap 95% 区间 | 左侧胜 / 负 / 平 |
+|---|---:|---:|---:|---:|
+| 按窗口 − 单 Agent | +0.0232 | +0.0257 | [+0.0063, +0.0397] | 60 / 39 / 0 |
+| 按议题 − 单 Agent | +0.0220 | +0.0244 | [+0.0052, +0.0383] | 63 / 36 / 0 |
+| 按议题 − 按窗口 | −0.0012 | +0.0024 | [−0.0149, +0.0113] | 52 / 47 / 0 |
+
+两种工作流的 AlignScore 平均差相对单 Agent 均为正，配对区间均高于零。两种工作流之间的均值接近，区间包含零，议题分组的额外收益仍未确定。先导实验中按议题相对按窗口的平均差为 −0.0345（10 对），扩样后缩小至 −0.0012。AlignScore 衡量生成陈述与原文的对齐程度，关键决策和行动是否遗漏、是否准确表达最终状态仍需单独评估。
+
+**后续 LLM 评审方案。** 以 `narrative_status` 和 `direct_narrative` 为主比较，复用这 99 场已保存的候选摘要。沿用成对盲评，固定裁判模型与评分标准，按样本交替安排 A/B。分别报告关键决策与行动覆盖率和最终决策状态正确率。将 `narrative_topics` 保留为汇总方式的 AlignScore 消融条件。若后续专门研究分组对决策表达的影响，再开展独立的配对裁判评估。
+
 ## 6. 可引用的论文依据
 
 | 论文可讨论的问题 | 论文提供的依据 |
@@ -152,5 +172,6 @@ flowchart TD
 | 10 对基础 DeepSeek 裁判 | `test_result/quality_ami10_narrative/llm_judge/summary.txt` |
 | 10 对 MESA-inspired 逐会议、逐轮数据 | `test_result/quality_ami10_narrative/llm_judge_mesa/{manifest.json,summary.txt,per_sample.csv,judgments/}` |
 | 扩样计划输出位置 | `test_result/quality_ami90_narrative/llm_judge_mesa/` |
+| AMI100 三组 AlignScore 与逐样本分数 | `test_result/narrative_topics_alignscore_ami100/<run>/evaluation/{paired_alignscore.txt,summary.txt,per_sample.csv,alignscore.json,pairs.json}` |
 
 本文数字来自项目历史记录和用户提供的服务器报告。正式论文可从配对 CSV 与原始裁判 JSON 重新计算差值、区间和分歧，并结合需要核查的原文片段解释具体案例。
