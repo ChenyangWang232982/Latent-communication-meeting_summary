@@ -59,10 +59,12 @@
 |---|---|---|---|
 | ROUGE | 生成摘要与人工参考摘要 | ROUGE-1、ROUGE-2、ROUGE-L F1，可同时报告 P/R | 已实现、已有实验结果 |
 | BERTScore | 生成摘要与人工参考摘要的上下文化词向量相似度 | Precision、Recall、F1 | 已实现、已有实验结果 |
-| QAEval | 根据参考摘要生成的问题能否从生成摘要中得到正确回答 | Exact Match、F1 | 已接入官方评分 API，待服务器验证及补算 |
-| AlignScore | 生成摘要中的陈述与会议完整原文的事实一致性 | 官方模型对齐分数 | 已接入官方评分 API，待服务器验证及补算 |
+| AlignScore | 生成摘要中的陈述与会议完整原文的事实一致性 | 官方模型对齐分数 | 已实现，单样本服务器评分通过 |
+| LLM-as-a-Judge | 完整原文、参考摘要及两份匿名候选摘要 | Coverage、Factuality（各 1–5），双顺序一致胜负、平局、分歧 | 已实现 LangGraph 及 DeepSeek API 接口，待实际评分验证 |
 
 离线评估入口为 `python -m meeting_evaluation.quality`，安装与使用指令见 [Meeting Evaluation README](meeting_evaluation/README.md#离线质量评估rougebertscoreqaevalalignscore)。
+
+LLM 裁判独立入口为 `python -m llm_judge`，复用前述评估的配对数据，见 [LLM Judge README](llm_judge/README.md)。QAEval 的单样本结果保留为探索性评估，原因是实际案例中出现错误问题、答案词面匹配及拒答置信度造成的评分误差。
 
 ### 参考资料与实现约定
 
@@ -70,12 +72,13 @@
 - **BERTScore**：Zhang et al. (2020), *BERTScore: Evaluating Text Generation with BERT*。[论文](https://arxiv.org/abs/1904.09675)。沿用已有 `allenai/longformer-base-4096`、第 12 层、`idf=False`、`rescale_with_baseline=False`，完整评估参考摘要和生成摘要。
 - **QAEval**：Deutsch, Bedrax-Weiss and Roth (2021), *Towards Question-Answering as an Automatic Metric for Evaluating the Content Quality of a Summary*, TACL 9, pp. 774–789。[论文](https://aclanthology.org/2021.tacl-1.47/) · [官方实现](https://github.com/danieldeutsch/qaeval) · [SacreROUGE 使用说明](https://github.com/danieldeutsch/sacrerouge/blob/master/doc/metrics/qaeval.md)。采用参考摘要中的 QA 对，使用同一批问题评估配对生成结果。官方实现依赖旧版 AllenNLP/Transformers，应在独立评分环境中验证兼容性。
 - **AlignScore**：Zha et al. (2023), *AlignScore: Evaluating Factual Consistency with a Unified Alignment Function*。[论文](https://aclanthology.org/2023.acl-long.634/) · [官方实现](https://github.com/yuh-zha/AlignScore) · [模型权重](https://huggingface.co/yzha/AlignScore)。使用完整会议原文作为 context，最终生成摘要作为 claim，采用官方 `nli_sp` 长文本分块评分方式。正式实验前确定并记录模型版本、权重与参数。
+- **LLM-as-a-Judge**：Zheng et al. (2023), *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena*。[论文](https://arxiv.org/abs/2306.05685)。以不同于生成模型的独立 DeepSeek 裁判读取原文、参考摘要和两个匿名候选，分别评价信息覆盖和事实一致性，并交换候选位置复评。保留双轮分值、理由和分歧，结合已有人类评估验证其可靠性。
 
 ## 三、实验报告约定
 
 - 对工作流与单 Agent 使用相同会议、人工参考摘要和评估配置，按样本配对报告各项均值与差异。
 - 使用已保存的最终摘要补算新指标，避免重新生成引入随机性。质量评估计算开销与摘要生成开销分别统计。
-- 单独报告四项自动指标，保留其各自的量纲与含义，不设未经验证的加权总分。QAEval 衡量参考信息保留，AlignScore 衡量源文本支持程度，两者互补。
+- 单独报告四项自动指标，保留其各自的量纲与含义，不设未经验证的加权总分。AlignScore 衡量源文本支持程度，LLM 裁判提供信息覆盖与事实一致性的详细估计。QAEval 结果作为探索性记录保留。
 - 保留既有长距离证据同窗覆盖率、可控挑战集目标信息核对、人工评估、逻辑 token 和运行时间等研究指标。
 - 对包含人工插入决策的挑战集，原始数据集参考摘要不覆盖新插入内容。基于参考摘要的指标只能用于探索性比较，目标决策、属性和指代的准确性应结合预设答案核对。
 - 记录每项指标的有效配对样本数、模型/软件版本及失败原因。新增指标尚无实验结果，待实际计算后写入对应实验报告。

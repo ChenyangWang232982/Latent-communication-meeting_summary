@@ -145,6 +145,7 @@ conda run -n meeting-qaeval python -c "import torch, tokenizers, transformers, q
 
 ```bash
 conda create -n meeting-alignscore python=3.10 pip -y
+conda run -n meeting-alignscore python -m pip install 'setuptools==69.5.1'
 conda run -n meeting-alignscore python -m pip install 'torch==1.13.1+cu117' --extra-index-url https://download.pytorch.org/whl/cu117
 conda run -n meeting-alignscore python -m pip install \
   'numpy==1.24.4' 'transformers==4.30.2' 'datasets==2.14.7' 'pyarrow==14.0.2' \
