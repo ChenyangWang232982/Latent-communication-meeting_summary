@@ -67,18 +67,24 @@ def local_reports_context(reports):
 
 def decision_table_request(reports):
     return (
-        'Use the selected source to record consequential decisions and unresolved choices. '
-        'Use the chronological local summaries as unverified pointers. Write one row per option '
-        'and scope, including each option explicitly ruled out in a group. Cover important earlier '
-        'choices revisited later. Distinguish adopting, rejecting, retaining, deferring, and merely '
-        'proposing or evaluating an option. If the evidence is insufficient, mark its status unclear. '
-        'Identify the latest explicit evidence for each option. Keep conditions attached to the '
-        'option and decision they actually modify. Supplementary blocks can come from other times, '
-        'so report order alone does not establish a revision. '
-        'Return only a compact Markdown table in the source language with four columns: '
-        'option and scope, final supported status, applicable condition, and supporting window or '
-        'source block with a short evidence description. Use only supplied IDs, and mark the '
-        'location unknown when you cannot identify it. Keep rows in source order where known.' +
+        'Use the selected source to resolve the meeting’s consequential choices. Use local summaries '
+        'as unverified pointers. Before writing any rows, group mentions by decision topic and scope '
+        'across all windows. Merge aliases, recaps and repeated mentions. Keep one row per distinct '
+        'option and scope. List competing options in the same row when a single choice resolves them '
+        'and their statuses can be stated clearly. Give separately excluded features their own rows. '
+        'Use separate rows for different product versions or scopes only when their outcomes differ. '
+        'For each row, check later source evidence for explicit acceptance, retention, rejection or '
+        'deferral. An earlier proposal, cost estimate or feasibility discussion cannot override an '
+        'explicit decision. If the source supports only further investigation, mark the choice as '
+        'pending, even if the team welcomed the idea. Apply a condition only to the option and '
+        'scope the evidence supports. Use unclear when available evidence cannot resolve the status. '
+        'Supplementary blocks can come from other times, so resolve changes by source order. '
+        'Return only a compact Markdown table in the source language with up to 12 rows, prioritizing '
+        'explicit outcomes and consequential unresolved choices. Skip incidental details and '
+        'evaluation ratings unless they directly determine a decision. Use four columns: topic, option '
+        'and scope; final supported status; applicable condition; and decisive source evidence. '
+        'For each row, briefly state what was said that supports the status, with a source block '
+        'or window ID if identifiable. A window ID alone is insufficient. Use supplied IDs only.' +
         local_reports_context(reports)
     )
 
