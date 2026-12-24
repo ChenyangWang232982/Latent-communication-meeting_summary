@@ -150,6 +150,22 @@ flowchart TD
 
 两种工作流的 AlignScore 平均差相对单 Agent 均为正，配对区间均高于零。两种工作流之间的均值接近，区间包含零，议题分组的额外收益仍未确定。先导实验中按议题相对按窗口的平均差为 −0.0345（10 对），扩样后缩小至 −0.0012。AlignScore 衡量生成陈述与原文的对齐程度，关键决策和行动是否遗漏、是否准确表达最终状态仍需单独评估。
 
+在同一批 **99 场会议**上补算 ROUGE 和 BERTScore。BERTScore 使用 Longformer-base-4096 第 12 层。下表均为样本宏平均。
+
+| 指标 | 按窗口 | 按议题 | 单 Agent |
+|---|---:|---:|---:|
+| ROUGE-1 F1 | 0.2576 | 0.2717 | **0.2845** |
+| ROUGE-2 F1 | 0.0580 | 0.0598 | **0.0639** |
+| ROUGE-L F1 | 0.1411 | 0.1473 | **0.1589** |
+| ROUGE-L Precision | 0.0931 | 0.0992 | **0.1101** |
+| ROUGE-L Recall | **0.3186** | 0.3037 | 0.3028 |
+| BERTScore Precision | 0.8158 | 0.8149 | **0.8192** |
+| BERTScore Recall | **0.8885** | 0.8874 | 0.8878 |
+| BERTScore F1 | 0.8505 | 0.8495 | **0.8520** |
+| AlignScore | **0.7189** | 0.7177 | 0.6957 |
+
+单 Agent 的 ROUGE F1 与 BERTScore F1 均值最高。按窗口工作流的 ROUGE-L 召回率较高、精确率较低。按议题分组使 ROUGE-L F1 相对按窗口提高 0.0062，BERTScore F1 下降 0.0010。ROUGE 和 BERTScore 目前记录的是描述性均值，配对区间尚未计算。
+
 **后续 LLM 评审方案。** 以 `narrative_status` 和 `direct_narrative` 为主比较，复用这 99 场已保存的候选摘要。沿用成对盲评，固定裁判模型与评分标准，按样本交替安排 A/B。分别报告关键决策与行动覆盖率和最终决策状态正确率。将 `narrative_topics` 保留为汇总方式的 AlignScore 消融条件。若后续专门研究分组对决策表达的影响，再开展独立的配对裁判评估。
 
 ## 6. 可引用的论文依据
@@ -172,6 +188,6 @@ flowchart TD
 | 10 对基础 DeepSeek 裁判 | `test_result/quality_ami10_narrative/llm_judge/summary.txt` |
 | 10 对 MESA-inspired 逐会议、逐轮数据 | `test_result/quality_ami10_narrative/llm_judge_mesa/{manifest.json,summary.txt,per_sample.csv,judgments/}` |
 | 扩样计划输出位置 | `test_result/quality_ami90_narrative/llm_judge_mesa/` |
-| AMI100 三组 AlignScore 与逐样本分数 | `test_result/narrative_topics_alignscore_ami100/<run>/evaluation/{paired_alignscore.txt,summary.txt,per_sample.csv,alignscore.json,pairs.json}` |
+| AMI100 三组 ROUGE、BERTScore、AlignScore 与逐样本分数 | `test_result/narrative_topics_alignscore_ami100/<run>/evaluation/{paired_alignscore.txt,summary.txt,per_sample.csv,rouge.json,bertscore.json,alignscore.json,pairs.json}` |
 
 本文数字来自项目历史记录和用户提供的服务器报告。正式论文可从配对 CSV 与原始裁判 JSON 重新计算差值、区间和分歧，并结合需要核查的原文片段解释具体案例。
