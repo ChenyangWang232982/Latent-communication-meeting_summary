@@ -1,5 +1,4 @@
 """Chronological prose prompts for the narrative summary experiment."""
-import json
 from .final_evidence import evidence_line
 
 
@@ -86,6 +85,10 @@ NARRATIVE_OUTPUT = (
 DIRECT_NARRATIVE_REQUEST = NARRATIVE_TASK + 'Use the full meeting transcript as source evidence. ' + NARRATIVE_OUTPUT
 
 
+def render_local_reports(reports):
+    return '\n\n'.join(f'Window {report["window"] + 1}\n{report["report"]}' for report in reports)
+
+
 def summary_request(reports, evidence=None, knowledge=None, *, check_decisions=False, questions=()):
     request = (
         NARRATIVE_TASK +
@@ -94,7 +97,7 @@ def summary_request(reports, evidence=None, knowledge=None, *, check_decisions=F
         'points, so use actual source order to resolve revisions. ' + NARRATIVE_OUTPUT +
         (knowledge_context(knowledge, local=False) if knowledge is not None else '') + '\n'
         'BEGIN CHRONOLOGICAL LOCAL SUMMARIES\n' +
-        json.dumps(reports, ensure_ascii=False) + '\nEND CHRONOLOGICAL LOCAL SUMMARIES'
+        render_local_reports(reports) + '\nEND CHRONOLOGICAL LOCAL SUMMARIES'
     )
     if questions:
         request += (

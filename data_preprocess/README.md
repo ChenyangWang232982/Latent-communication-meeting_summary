@@ -78,7 +78,7 @@ for benchmark in ami icsi qmsum_committee meetingbank; do
     --role-budget-ratio 0.25 \
     --speaker-neighbor-blocks 1 \
     --vector-routing \
-    --specialist-overlap 0.25 \
+    --specialist-overlap 0.125 \
     --summary-thinking \
     --seed 12 \
     --summary-seed 42

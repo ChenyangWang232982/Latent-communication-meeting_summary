@@ -1,13 +1,15 @@
 from bisect import bisect_left
 from itertools import accumulate
 
+DEFAULT_SPECIALIST_OVERLAP = 0.125
+
 
 def target_parts(transcript_tokens):
     """Positive round-half-up; Python round() uses ties-to-even instead."""
     return max(1, (transcript_tokens + 512) // 1024)
 
 
-def selected_windows(blocks, selected, protected, parts, overlap=0.25):
+def selected_windows(blocks, selected, protected, parts, overlap=DEFAULT_SPECIALIST_OVERLAP):
     """Window already-selected complete speaker turns; never restore dropped source rows."""
     selected, protected = set(selected), set(protected)
     units = [(i, sorted(set(block) & (selected-protected))) for i, block in enumerate(blocks)]

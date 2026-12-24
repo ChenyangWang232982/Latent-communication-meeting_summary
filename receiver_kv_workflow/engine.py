@@ -7,6 +7,8 @@ import math
 import time
 from typing import Callable
 
+from chunk_specialist_workflow.components.windows import DEFAULT_SPECIALIST_OVERLAP
+
 from .prompts import ROLE_QUERIES, prompt_parts
 from .selection import select_spans, union_positions
 
@@ -29,7 +31,7 @@ class ReceiverKVConfig:
     fp32_lm_head: bool = False
     top_k: int = 0
     repetition_penalty: float = 1.0
-    specialist_overlap: float = 0.25
+    specialist_overlap: float = DEFAULT_SPECIALIST_OVERLAP
     specialist_temperature: float = 0.3
     specialist_top_p: float = 0.9
     specialist_repetition_penalty: float = 1.1

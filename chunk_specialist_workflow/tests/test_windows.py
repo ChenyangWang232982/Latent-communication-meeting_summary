@@ -71,6 +71,10 @@ class ChunkSpecialistTest(unittest.TestCase):
         self.assertIn('window 2 of 2', requests[1])
         self.assertIn('chronological order', requests[-1])
         self.assertLess(requests[-1].index('Early prose summary'), requests[-1].index('Later prose summary'))
+        handoff = 'Window 1\nEarly prose summary\n\nWindow 2\nLater prose summary'
+        self.assertIn(handoff, requests[-1])
+        self.assertNotIn('supplement_block_ids', requests[-1])
+        self.assertEqual(result['text_payload_bytes'], len(handoff.encode('utf-8')))
         self.assertEqual([call.args[1] for call in select.call_args_list], [[0, 1], [0, 2], [0, 1, 2]])
         self.assertEqual(generate.call_count, 3)
         self.assertEqual(answer, 'Final narrative')
@@ -144,6 +148,20 @@ class ChunkSpecialistTest(unittest.TestCase):
             for window in windows:
                 for index in window['block_ids']:
                     self.assertTrue(set(blocks[index]) <= set(window['positions']))
+
+    def test_default_overlap_uses_one_eighth_of_preceding_base_window(self):
+        from argparse import ArgumentParser
+        from receiver_kv_workflow.cli import add_workflow_arguments, model_config
+        from receiver_kv_workflow.engine import ReceiverKVConfig
+
+        parser = ArgumentParser()
+        add_workflow_arguments(parser)
+        self.assertEqual(ReceiverKVConfig().specialist_overlap, 0.125)
+        self.assertEqual(model_config(parser.parse_args([])).specialist_overlap, 0.125)
+        self.assertEqual(model_config(parser.parse_args(['--specialist-overlap', '0.25'])).specialist_overlap, 0.25)
+        blocks = [[position] for position in range(1, 33)]
+        windows = list(selected_windows(blocks, range(33), [0], parts=2))
+        self.assertEqual(windows[1]['block_ids'], list(range(14, 32)))
 
     def test_independent_writable_caches_and_ordered_synthesis(self):
         import torch

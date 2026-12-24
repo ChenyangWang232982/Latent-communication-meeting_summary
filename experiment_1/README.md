@@ -29,7 +29,7 @@ python -m experiment_1 \
   --role-budget-ratio 0.25 \
   --speaker-neighbor-blocks 1 \
   --vector-routing \
-  --specialist-overlap 0.25 \
+  --specialist-overlap 0.125 \
   --summary-thinking \
   --seed 12 \
   --summary-seed 42
@@ -51,8 +51,9 @@ No output-token or item cap is imposed; context exhaustion is an error.
 Windows cover only selected source evidence; discarded turns are not restored.
 The target count is `max(1, floor(n/1024 + 0.5))` from raw full-transcript tokens,
 with round-half-up. Complete selected speaker blocks are balanced into that many
-windows (capped by available blocks). Quarter overlap adds context without extra
-specialists; oversized turns stay intact. Each specialist is told its window
+windows (capped by available blocks). Each window after the first extends backward
+by at least 12.5% of the preceding base window's selected tokens, rounded to whole
+speaker blocks. Each specialist is told its window
 number and total in meeting order. No additional current-part original text or
 global context is sent to local specialists. Weights are shared; execution is sequential.
 
