@@ -90,17 +90,25 @@ def decision_table_request(reports):
 
 
 def summary_request(reports, evidence=None, *, decision_status_guidance=False, decision_table=None,
-                    source_excerpts=(), reports_only=False):
+                    source_excerpts=(), reports_only=False, grouped_text=None):
     grounding = (
         'Use the local summaries as your meeting evidence. If they do not resolve a conflict, '
         'preserve uncertainty. ' if reports_only else
         'The selected source context is authoritative; the local summaries below are unverified notes. '
     )
+    if grouped_text is None:
+        ordering = 'They are ordered by primary window. '
+        context = local_reports_context(reports)
+    else:
+        ordering = ('Sentences are grouped by approximate topic, ordered by primary window within each '
+                    'group. Group membership implies neither agreement nor a common decision. '
+                    'Check related options across groups. ')
+        context = '\nBEGIN GROUPED LOCAL SUMMARIES\n' + grouped_text + '\nEND GROUPED LOCAL SUMMARIES'
     request = (
-        NARRATIVE_TASK + grounding +
-        'They are ordered by primary window. Supplementary blocks may come from earlier or later '
+        NARRATIVE_TASK + grounding + ordering +
+        'Supplementary blocks may come from earlier or later '
         'points, so use actual source order to resolve revisions. ' + NARRATIVE_OUTPUT +
-        local_reports_context(reports)
+        context
     )
     if evidence is not None:
         request += (

@@ -9,6 +9,7 @@ from .thinking import split_thinking
 from .incremental import empty_state, parse_state, render_state, update_request
 from .narrative import LOCAL_DECISION_STATUS, LOCAL_REQUEST, decision_table_request, summary_request
 from .final_evidence import retrieve_evidence
+from .topics import group_reports
 
 
 def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
@@ -31,7 +32,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     semantic_context=False, replay_reports=None, incremental=False, on_state=None,
                     state_target_tokens=800, incremental_batch_size=3, narrative_summary=None,
                     final_evidence_budget=None, decision_status_guidance=False, use_decision_table=False,
-                    source_excerpts=(), reports_only=False):
+                    source_excerpts=(), reports_only=False, topic_threshold=None):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -195,8 +196,14 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     'from earlier or later source blocks. Use source order, not report order alone, '
                     'when interpreting revisions. Block IDs are provenance hints, not verified citations.')
     evidence = None
+    grouping = None
     decision_table = None
     if narrative:
+        if topic_threshold is not None:
+            grouping = group_reports(runner.semantic_router, reports, topic_threshold)
+            local_reports_text = json.dumps(grouping['payload'], ensure_ascii=False)
+            runner.progress(f"Grouped {grouping['sentences']} sentences into {grouping['groups']} topics "
+                            f"({grouping['cross_window_groups']} across windows)")
         if final_evidence_budget:
             runner.progress('Final summary semantic evidence retrieval started')
             evidence = retrieve_evidence(runner.tokenizer, runner.semantic_router,
@@ -208,6 +215,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 runner.config.summary_seed, runner.config.summary_temperature,
                 runner.config.summary_top_p, runner.config.repetition_penalty)
         request = summary_request(reports, evidence['evidence'] if evidence is not None else None,
+                                  grouped_text=local_reports_text if grouping else None,
                                   decision_status_guidance=decision_status_guidance,
                                   decision_table=decision_table, source_excerpts=source_excerpts, reports_only=reports_only)
     synthesis_positions = None if reports_only else selected
@@ -219,5 +227,6 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         reports=reports, windows=windows, stages=stages, thinking_outputs=thinking_outputs,
         pipeline_seconds=time.perf_counter()-started,
         text_payload_bytes=len(local_reports_text.encode('utf-8')),
+        **({'topic_grouping': grouping} if grouping else {}),
         **({'final_evidence': evidence} if evidence is not None else {}),
         **({'decision_table': decision_table} if decision_table is not None else {}))

@@ -7,6 +7,21 @@ from chunk_specialist_workflow.components.windows import selected_windows, targe
 
 
 class ChunkSpecialistTest(unittest.TestCase):
+    def test_topic_replay_retains_duplicates_and_window_order(self):
+        import torch
+        from chunk_specialist_workflow.components.topics import group_reports
+        reports = [dict(window=1, report='Battery. Battery. Cost.'),
+                   dict(window=0, report='Battery. LCD costs 12.5 euros.', primary_block_ids=[4])]
+        def encode(texts):
+            self.assertEqual(texts, ['Battery.', 'LCD costs 12.5 euros.', 'Battery.', 'Battery.', 'Cost.'])
+            return torch.tensor([[1., 0], [0, 1], [1, 0], [1, 0], [.6, .8]]), dict(embedding_input_tokens=20)
+        grouped = group_reports(SimpleNamespace(encode=encode), reports, .65)
+        self.assertEqual(grouped['payload']['windows'][0]['primary_block_ids'], [4])
+        self.assertEqual(grouped['cross_window_groups'], 2)
+        self.assertEqual([[(s['window'], s['sentence']) for s in group]
+                          for group in grouped['payload']['topics']],
+                         [[(0, 0), (1, 0), (1, 1)], [(0, 1), (1, 2)]])
+
     def test_narrative_specialists_and_final_use_chronological_prose(self):
         import torch
         from receiver_kv_workflow.engine import ReceiverKVConfig
@@ -68,6 +83,22 @@ class ChunkSpecialistTest(unittest.TestCase):
         request = suffix.call_args.args[3]
         self.assertIn(handoff, request)
         self.assertIn('each qualifier next to the specific option it modifies', request)
+
+        runner.semantic_router = SimpleNamespace(encode=lambda texts: (torch.ones(2, 1), {}))
+        with patch(target+'suffix', return_value=[9]) as suffix, \
+             patch(target+'generate', return_value=outputs[-1]) as generate, \
+             patch(target+'select_cache', return_value=[]) as select:
+            _, grouped = run_specialists(runner, 'source', [0, 1, 2], [0], [0, 1, 2],
+                object(), [], transcript_tokens=2048, windows=windows, semantic_context=True,
+                replay_reports=result['reports'], decision_status_guidance=True, topic_threshold=.65)
+        self.assertEqual(grouped['reports'], result['reports'])
+        self.assertEqual(grouped['synthesis_selected_positions'], [0, 1, 2])
+        self.assertEqual(select.call_args.args[1], [0, 1, 2])
+        generate.assert_called_once()
+        payload = json.dumps(grouped['topic_grouping']['payload'], ensure_ascii=False)
+        self.assertIn(payload, suffix.call_args.args[3])
+        self.assertIn('Before writing, silently reconcile', suffix.call_args.args[3])
+        self.assertEqual(grouped['text_payload_bytes'], len(payload.encode('utf-8')))
 
         with patch(target+'suffix', return_value=[9]) as suffix, \
              patch(target+'generate', return_value=outputs[-1]) as generate, \
