@@ -13,7 +13,7 @@ from openai import OpenAI
 from pydantic import ValidationError
 
 from experiment_1.components.storage import atomic_json
-from .workflow import DIMENSIONS, SYSTEM, build_graph
+from .workflow import RUBRICS, build_graph
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +43,8 @@ def configuration():
 
 def report(folder, eval_dir, manifest):
     conditions = manifest['conditions']
+    rubric = manifest.get('rubric', 'standard')
+    _, _, dimensions = RUBRICS[rubric]
     records = []
     for index, sid in enumerate(manifest['sample_ids']):
         path = folder / 'judgments' / f'{index:05d}.json'
@@ -54,7 +56,7 @@ def report(folder, eval_dir, manifest):
     rows = [dict(id=row['id'], condition=condition, **row['result']['scores'][condition])
             for row in records for condition in conditions]
     by_id = {(row['id'], row['condition']): row for row in rows}
-    fields = list(DIMENSIONS)
+    fields = list(dimensions)
     # Combine the other three saved metrics over exactly the completed judge pairs.
     for metric, keys in (('rouge', ('rouge_1_f1', 'rouge_2_f1', 'rouge_l_f1')),
                          ('bertscore', ('bertscore_f1',)), ('alignscore', ('alignscore',))):
@@ -74,11 +76,11 @@ def report(folder, eval_dir, manifest):
                     for field in fields} for name in conditions} if records else {}
     preferences = {dimension: {name: sum(row['result']['preferences'][dimension]['consensus'] == name
                     for row in records) for name in (*conditions, 'tie', 'disputed')}
-                   for dimension in DIMENSIONS}
+                   for dimension in dimensions}
     rounds = [result for row in records for result in row['rounds'].values()]
     usage = {key: sum((row.get('usage') or {}).get(key, 0) or 0 for row in rounds)
              for key in ('prompt_tokens', 'completion_tokens', 'total_tokens')}
-    result = dict(planned=len(manifest['sample_ids']), completed=len(records), conditions=conditions,
+    result = dict(planned=len(manifest['sample_ids']), completed=len(records), conditions=conditions, rubric=rubric,
                   means=means, preferences=preferences, usage=usage,
                   returned_models=sorted({row['response_model'] for row in rounds}),
                   pending_ids=[sid for sid in manifest['sample_ids'] if sid not in ids])
@@ -93,8 +95,9 @@ def report(folder, eval_dir, manifest):
         lines.append(' | '.join([name, *[f'{scores[field]:.4f}' for field in fields]]))
     lines += ['', 'Consensus preferences (both presentation orders must agree):']
     lines.extend(f'{dimension}: {json.dumps(counts)}' for dimension, counts in preferences.items())
-    lines += [f'API token usage (completed pairs): {usage}',
-              'Coverage and factuality are independent 1–5 scores averaged across two orders.',
+    scale = ('MESA-inspired severity per error type (0–5, lower is better), averaged across two orders.'
+             if rubric == 'mesa' else 'Coverage and factuality are independent 1–5 scores averaged across two orders.')
+    lines += [f'API token usage (completed pairs): {usage}', scale,
               'Disputed preferences are reported separately; missing judgments are excluded.',
               'The judge is an automated estimate. Other metrics use the same completed pairs when available.']
     (folder / 'summary.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
@@ -114,18 +117,23 @@ def run(args):
     if not records:
         raise ValueError('No paired records')
     key, settings = configuration()
-    folder = args.output_dir.resolve() if args.output_dir else eval_dir / 'llm_judge'
+    rubric = args.rubric
+    system, _, _ = RUBRICS[rubric]
+    default_folder = 'llm_judge_mesa' if rubric == 'mesa' else 'llm_judge'
+    folder = args.output_dir.resolve() if args.output_dir else eval_dir / default_folder
     folder.mkdir(parents=True, exist_ok=True)
     manifest_path = folder / 'manifest.json'
     manifest = dict(pairs_sha256=digest(pair_file.read_bytes()), conditions=list(conditions),
                     sample_ids=[str(record['id']) for record in records], settings=settings,
-                    prompt_sha256=digest(SYSTEM.encode('utf-8')), protocol='two-order-pairwise-v1')
+                    prompt_sha256=digest(system.encode('utf-8')), protocol='two-order-pairwise-v1')
+    if rubric != 'standard':
+        manifest['rubric'] = rubric
     if manifest_path.exists():
         if read(manifest_path) != manifest:
             raise ValueError('Input, model, rubric or selected samples changed; use a new --output-dir')
     else:
         atomic_json(manifest_path, manifest)
-        (folder / 'rubric.txt').write_text(SYSTEM + '\n', encoding='utf-8')
+        (folder / 'rubric.txt').write_text(system + '\n', encoding='utf-8')
     client = OpenAI(api_key=key, base_url=settings['base_url'], timeout=settings['timeout_seconds'], max_retries=2)
     print(f'Judge: {settings["model"]}; {len(records)} paired meetings; output: {folder}', flush=True)
     failed = False
@@ -140,7 +148,7 @@ def run(args):
             continue
         print(f'{index+1}/{len(records)} {record["id"]}: judging', flush=True)
         try:
-            build_graph(client, settings, path).invoke(dict(record=record, conditions=list(conditions),
+            build_graph(client, settings, path, rubric).invoke(dict(record=record, conditions=list(conditions),
                                                           rounds=saved.get('rounds', {}), result={}))
         except Exception as exc:
             # Keep completed rounds so rerunning does not pay for them again.
@@ -167,7 +175,8 @@ def main():
     parser.add_argument('--eval-dir', type=Path, required=True, help='Directory containing pairs.json')
     parser.add_argument('--conditions', nargs=2, help='Required if pairs.json contains more than two variants')
     parser.add_argument('--num-samples', type=int, default=1, help='First N paired records; 0 means all')
-    parser.add_argument('--output-dir', type=Path, help='Defaults to EVAL_DIR/llm_judge; same path resumes')
+    parser.add_argument('--rubric', choices=RUBRICS, default='standard', help='Use mesa for eight error severity scores')
+    parser.add_argument('--output-dir', type=Path, help='Defaults to EVAL_DIR/llm_judge or EVAL_DIR/llm_judge_mesa')
     run(parser.parse_args())
 
 

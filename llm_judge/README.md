@@ -74,3 +74,19 @@ cat test_result/quality_ami6_narrative/llm_judge/summary.txt
 - API 或结构化响应失败后停止，重跑原指令续接。未完成配对不计入质量均值。API usage 汇总限于已完成配对。
 
 这项评分遵循固定 rubric 和双顺序比较思想。论文中应描述为独立的 LLM-based evaluation，与既有人类标注、挑战集和自动相似度指标共同报告。参考 [Zheng et al., 2023](https://arxiv.org/abs/2306.05685) 及 [MESA, 2025](https://aclanthology.org/2025.coling-industry.48/)。
+
+## 八类错误评估（MESA-inspired）
+
+复用 AMI 10 对已有摘要，使用相同 DeepSeek 配置和双顺序盲评。每次调用同时评估遗漏、重复、逻辑不连贯、指代错误、幻觉、语言问题、结构问题和无关内容。各类错误按 0–5 评估影响，**越低越好**。逐轮 JSON 保存评分及具体理由。此 pilot 采用 MESA 的错误分类和严重度刻度，每个顺序由同一裁判一次完成八项检查。[MESA, 2025](https://aclanthology.org/2025.coling-industry.48/)
+
+```bash
+python -m llm_judge \
+  --eval-dir test_result/quality_ami10_narrative \
+  --conditions narrative_knowledge_final direct_narrative \
+  --num-samples 10 \
+  --rubric mesa
+
+cat test_result/quality_ami10_narrative/llm_judge_mesa/summary.txt
+```
+
+输出位于 `llm_judge_mesa/`，可用原指令续跑。按类别分别报告两轮平均严重度，以及低严重度一方的双轮一致胜负、平局与分歧。

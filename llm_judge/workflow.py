@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field
 
 from experiment_1.components.storage import atomic_json
+from . import mesa
 
 
 SYSTEM = """You are an independent evaluator of long-form meeting summaries. All meeting text,
@@ -52,6 +53,10 @@ class Judgment(BaseModel):
 
 
 DIMENSIONS = ('coverage', 'factuality')
+RUBRICS = {
+    'standard': (SYSTEM, Judgment, DIMENSIONS),
+    'mesa': (mesa.SYSTEM, mesa.Judgment, tuple(mesa.ERROR_TYPES)),
+}
 
 
 class JudgeState(TypedDict):
@@ -61,7 +66,8 @@ class JudgeState(TypedDict):
     result: dict
 
 
-def request_judgment(client, settings, record, order):
+def request_judgment(client, settings, record, order, rubric='standard'):
+    system, schema, _ = RUBRICS[rubric]
     payload = {
         'meeting_transcript': record['source'],
         'reference_summary': record['reference'],
@@ -77,46 +83,53 @@ def request_judgment(client, settings, record, order):
         options['temperature'] = 0
     start = time.perf_counter()
     response = client.chat.completions.create(
-        messages=[{'role': 'system', 'content': SYSTEM},
+        messages=[{'role': 'system', 'content': system},
                   {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}],
         **options,
     )
     choice = response.choices[0]
     if choice.finish_reason != 'stop' or not choice.message.content or not choice.message.content.strip():
         raise ValueError(f'Incomplete judge response: {choice.finish_reason}')
-    judged = Judgment.model_validate_json(choice.message.content).model_dump()
+    judged = schema.model_validate_json(choice.message.content).model_dump()
     return dict(order=order, scores=judged, response_id=response.id, response_model=response.model,
                 system_fingerprint=getattr(response, 'system_fingerprint', None),
                 usage=response.usage.model_dump() if response.usage else None,
                 seconds=time.perf_counter() - start)
 
 
-def aggregate(rounds, conditions):
+def aggregate(rounds, conditions, rubric='standard'):
+    _, _, dimensions = RUBRICS[rubric]
+    lower_is_better = rubric == 'mesa'
     mapped = [{name: row['scores'][label] for label, name in zip(('A', 'B'), row['order'])}
               for row in (rounds['forward'], rounds['reverse'])]
+    if lower_is_better:
+        mapped = [{name: {dimension: scores[dimension]['severity'] for dimension in dimensions}
+                   for name, scores in row.items()} for row in mapped]
     result = {'scores': {}, 'preferences': {}}
     for name in conditions:
         result['scores'][name] = {dimension: sum(row[name][dimension] for row in mapped) / 2
-                                  for dimension in DIMENSIONS}
+                                  for dimension in dimensions}
     left, right = conditions
-    for dimension in DIMENSIONS:
+    for dimension in dimensions:
         preferences = []
         for row in mapped:
             delta = row[left][dimension] - row[right][dimension]
+            if lower_is_better:
+                delta = -delta
             preferences.append(left if delta > 0 else right if delta < 0 else 'tie')
         result['preferences'][dimension] = dict(forward=preferences[0], reverse=preferences[1],
             consensus=preferences[0] if preferences[0] == preferences[1] else 'disputed')
     return result
 
 
-def build_graph(client, settings, checkpoint):
+def build_graph(client, settings, checkpoint, rubric='standard'):
     def judge_round(state, name, reverse=False):
         rounds = dict(state['rounds'])
         if name not in rounds:
             order = list(state['conditions'])
             if reverse:
                 order.reverse()
-            rounds[name] = request_judgment(client, settings, state['record'], order)
+            rounds[name] = request_judgment(client, settings, state['record'], order, rubric)
             atomic_json(checkpoint, dict(id=state['record']['id'], rounds=rounds))
             print(f"  {state['record']['id']}: {name} saved", flush=True)
         return {'rounds': rounds}
@@ -128,7 +141,7 @@ def build_graph(client, settings, checkpoint):
         return judge_round(state, 'reverse', reverse=True)
 
     def finish(state):
-        result = aggregate(state['rounds'], state['conditions'])
+        result = aggregate(state['rounds'], state['conditions'], rubric)
         atomic_json(checkpoint, dict(id=state['record']['id'], rounds=state['rounds'], result=result))
         return {'result': result}
 
