@@ -100,38 +100,6 @@ class ChunkSpecialistTest(unittest.TestCase):
         self.assertIn('Before writing, silently reconcile', suffix.call_args.args[3])
         self.assertEqual(grouped['text_payload_bytes'], len(payload.encode('utf-8')))
 
-        with patch(target+'suffix', return_value=[9]) as suffix, \
-             patch(target+'generate', return_value=outputs[-1]) as generate, \
-             patch(target+'select_cache') as select:
-            _, replay = run_specialists(runner, 'source', [0, 1, 2], [0], [0, 1, 2],
-                None, [], transcript_tokens=2048, windows=windows, semantic_context=True,
-                replay_reports=result['reports'], decision_status_guidance=True, reports_only=True)
-        select.assert_not_called()
-        self.assertEqual(list(replay['stages']), ['chunk_summary'])
-        self.assertEqual(replay['stages']['chunk_summary']['source_kv_positions'], 0)
-        self.assertEqual(suffix.call_args.args[1:3], (None, []))
-        self.assertIn(handoff, suffix.call_args.args[3])
-        self.assertIsNone(generate.call_args.args[2])
-        self.assertEqual(generate.call_args.kwargs['absolute_start'], 0)
-
-        table = '| LCD | ruled out | none | window 1 |'
-        table_output = (table, 2, False, dict(answer_tokens=1, terminal_tokens=1))
-        with patch(target+'suffix', return_value=[9]) as suffix, \
-             patch(target+'generate', side_effect=[table_output, outputs[-1]]), \
-             patch(target+'select_cache', return_value=[]) as select:
-            answer, replay = run_specialists(runner, 'source', [0, 1, 2], [0], [0, 1, 2],
-                object(), [], transcript_tokens=2048, windows=windows, semantic_context=True,
-                replay_reports=result['reports'], decision_status_guidance=True, use_decision_table=True)
-        self.assertEqual(list(replay['stages']), ['decision_table', 'chunk_summary'])
-        self.assertEqual(replay['decision_table'], table)
-        self.assertEqual(replay['reports'], result['reports'])
-        self.assertEqual(answer, 'Final narrative')
-        self.assertEqual([call.args[1] for call in select.call_args_list], [[0, 1, 2], [0, 1, 2]])
-        table_prompt, summary_prompt = [call.args[3] for call in suffix.call_args_list]
-        self.assertIn(handoff, table_prompt)
-        self.assertIn(request, summary_prompt)
-        self.assertIn(table, summary_prompt)
-
     def test_text_control_uses_identical_windows_requests_and_decoding_without_source_cache(self):
         import torch
         from receiver_kv_workflow.engine import ReceiverKVConfig

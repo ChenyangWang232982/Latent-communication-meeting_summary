@@ -1,9 +1,6 @@
 """Chronological prose prompts for the narrative summary experiment."""
 import json
 
-from .final_evidence import evidence_line
-
-
 LOCAL_REQUEST = (
     'Summarize the main discussion in this window as one concise paragraph in the source language. '
     'Follow the original order of the discussion and connect related events. '
@@ -65,37 +62,8 @@ def local_reports_context(reports):
     )
 
 
-def decision_table_request(reports):
-    return (
-        'Use the selected source to resolve the meeting’s consequential choices. Use local summaries '
-        'as unverified pointers. Before writing any rows, group mentions by decision topic and scope '
-        'across all windows. Merge aliases, recaps and repeated mentions. Keep one row per distinct '
-        'option and scope. List competing options in the same row when a single choice resolves them '
-        'and their statuses can be stated clearly. Give separately excluded features their own rows. '
-        'Use separate rows for different product versions or scopes only when their outcomes differ. '
-        'For each row, check later source evidence for explicit acceptance, retention, rejection or '
-        'deferral. An earlier proposal, cost estimate or feasibility discussion cannot override an '
-        'explicit decision. If the source supports only further investigation, mark the choice as '
-        'pending, even if the team welcomed the idea. Apply a condition only to the option and '
-        'scope the evidence supports. Use unclear when available evidence cannot resolve the status. '
-        'Supplementary blocks can come from other times, so resolve changes by source order. '
-        'Return only a compact Markdown table in the source language with up to 12 rows, prioritizing '
-        'explicit outcomes and consequential unresolved choices. Skip incidental details and '
-        'evaluation ratings unless they directly determine a decision. Use four columns: topic, option '
-        'and scope; final supported status; applicable condition; and decisive source evidence. '
-        'For each row, briefly state what was said that supports the status, with a source block '
-        'or window ID if identifiable. A window ID alone is insufficient. Use supplied IDs only.' +
-        local_reports_context(reports)
-    )
-
-
-def summary_request(reports, evidence=None, *, decision_status_guidance=False, decision_table=None,
-                    source_excerpts=(), reports_only=False, grouped_text=None):
-    grounding = (
-        'Use the local summaries as your meeting evidence. If they do not resolve a conflict, '
-        'preserve uncertainty. ' if reports_only else
-        'The selected source context is authoritative; the local summaries below are unverified notes. '
-    )
+def summary_request(reports, *, decision_status_guidance=False, grouped_text=None):
+    grounding = 'The selected source context is authoritative; the local summaries below are unverified notes. '
     if grouped_text is None:
         ordering = 'They are ordered by primary window. '
         context = local_reports_context(reports)
@@ -110,30 +78,6 @@ def summary_request(reports, evidence=None, *, decision_status_guidance=False, d
         'points, so use actual source order to resolve revisions. ' + NARRATIVE_OUTPUT +
         context
     )
-    if evidence is not None:
-        request += (
-            '\nThe following selected original speaker excerpts were retrieved for the topics in '
-            'the local summaries. They are ordered by original source block number. Use them with '
-            'the selected source KV to check the actual sequence of proposals, choices, revisions '
-            'and confirmations. When alternatives concern the same object and property, distinguish '
-            'competing options and the supported outcome. Preserve uncertainty when the evidence '
-            'does not establish a final decision. Retrieved excerpts are supplementary evidence. '
-            '\nBEGIN CHRONOLOGICAL SOURCE EVIDENCE\n' +
-            '\n'.join(evidence_line(row) for row in evidence) +
-            '\nEND CHRONOLOGICAL SOURCE EVIDENCE'
-        )
     if decision_status_guidance:
-        request += FINAL_DECISION_STATUS.format(evidence='the local summaries' if reports_only else 'the selected source')
-    if decision_table is not None:
-        request += (
-            '\nUse this draft decision table to check coverage. Verify its rows against the selected '
-            'source and preserve each supported material status in the prose. Correct or omit rows '
-            'the source does not support. Cover other important meeting content using the local '
-            'summaries and source. Return the narrative only. '
-            '\nBEGIN DRAFT DECISION TABLE\n' + decision_table + '\nEND DRAFT DECISION TABLE'
-        )
-    if source_excerpts:
-        request += ('\nBEGIN CHRONOLOGICAL SOURCE EXCERPTS\n' +
-                    '\n'.join(evidence_line(row) for row in source_excerpts) +
-                    '\nEND CHRONOLOGICAL SOURCE EXCERPTS')
+        request += FINAL_DECISION_STATUS.format(evidence='the selected source')
     return request

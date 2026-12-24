@@ -6,9 +6,7 @@ from receiver_kv_workflow.prompts import SYSTEM, SUMMARY_REQUEST, selected_evide
 from receiver_kv_workflow.cache import generate, select_cache, size_bytes
 from .windows import selected_windows, target_parts
 from .thinking import split_thinking
-from .incremental import empty_state, parse_state, render_state, update_request
-from .narrative import LOCAL_DECISION_STATUS, LOCAL_REQUEST, decision_table_request, summary_request
-from .final_evidence import retrieve_evidence
+from .narrative import LOCAL_DECISION_STATUS, LOCAL_REQUEST, summary_request
 from .topics import group_reports
 
 
@@ -29,10 +27,8 @@ def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
 
 def run_specialists(runner, transcript, prefix, protected, selected, source, blocks, *, on_generation=None,
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
-                    semantic_context=False, replay_reports=None, incremental=False, on_state=None,
-                    state_target_tokens=800, incremental_batch_size=3, narrative_summary=None,
-                    final_evidence_budget=None, decision_status_guidance=False, use_decision_table=False,
-                    source_excerpts=(), reports_only=False, topic_threshold=None):
+                    semantic_context=False, replay_reports=None, narrative_summary=None,
+                    decision_status_guidance=False, topic_threshold=None):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -45,14 +41,10 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                  else narrative_summary)
 
     def decode(stage, request, positions, seed, temperature, top_p, penalty):
-        thinking = (stage.endswith('chunk_summary') or stage.startswith('summary_update_')) and runner.config.summary_thinking
-        has_source = positions is not None
-        positions = positions if has_source else []
-        uses_kv = has_source and communication == 'kv'
+        thinking = stage.endswith('chunk_summary') and runner.config.summary_thinking
+        uses_kv = communication == 'kv'
         excerpts = ''
-        if not has_source:
-            ids = suffix(runner.tokenizer, None, [], request, enable_thinking=thinking)
-        elif communication == 'text':
+        if communication == 'text':
             excerpts, _, _ = selected_evidence_excerpts(runner.tokenizer, transcript, positions)
             ids = suffix(runner.tokenizer, excerpts, [], request, enable_thinking=thinking)
         else:
@@ -135,41 +127,6 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         runner.progress(f'Specialists complete: {index+1}/{len(windows)}')
     if replay_reports is not None:
         reports = list(sorted(replay_reports, key=lambda report: report['window']))
-    if incremental:
-        if incremental_batch_size < 1:
-            raise ValueError('Incremental batch size must be positive')
-        state = empty_state()
-        snapshots = []
-        for start in range(0, len(reports), incremental_batch_size):
-            batch = reports[start:start+incremental_batch_size]
-            window_ids = [r['window'] for r in batch]
-            positions = sorted({position for i in window_ids for position in windows[i]['positions']})
-            processed = start + len(batch)
-            history = reports[:processed]
-            request = update_request(state, batch, history, len(reports), state_target_tokens)
-            stage = f'summary_update_{len(snapshots):03d}'
-            runner.progress(f'Updating windows {window_ids[0]+1}-{window_ids[-1]+1} of {len(reports)}')
-            raw = decode(stage, request, positions, runner.config.summary_seed,
-                         runner.config.summary_temperature, runner.config.summary_top_p,
-                         runner.config.repetition_penalty)
-            known = {r['window'] for r in history}
-            try:
-                state = parse_state(raw, known)
-            except ValueError:
-                runner.progress(f'{stage}: invalid structured state; retrying once')
-                raw = decode(stage + '_retry', request + '\nReturn only a valid JSON object with all four keys.',
-                    positions, runner.config.summary_seed+1, runner.config.summary_temperature,
-                    runner.config.summary_top_p, runner.config.repetition_penalty)
-                state = parse_state(raw, known)
-            snapshot = dict(window=window_ids[-1], windows=window_ids, state=state,
-                            primary_block_ids=sorted({i for r in batch for i in r.get('primary_block_ids', [])}),
-                            supplement_block_ids=sorted({i for r in batch for i in r.get('supplement_block_ids', [])}))
-            snapshots.append(snapshot)
-            if on_state:
-                on_state(snapshot)
-            runner.progress(f'Summary updates complete: {processed}/{len(reports)} windows')
-        return render_state(state), dict(stages=stages, thinking_outputs=thinking_outputs,
-            state_history=snapshots, pipeline_seconds=time.perf_counter()-started)
     local_reports_text = json.dumps(reports, ensure_ascii=False)
     request = (SUMMARY_REQUEST +
         '\nThe selected source context is authoritative. The following local reports are unverified notes, '
@@ -195,38 +152,21 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         request += ('\nReports are ordered by their primary windows, but supplementary evidence can come '
                     'from earlier or later source blocks. Use source order, not report order alone, '
                     'when interpreting revisions. Block IDs are provenance hints, not verified citations.')
-    evidence = None
     grouping = None
-    decision_table = None
     if narrative:
         if topic_threshold is not None:
             grouping = group_reports(runner.semantic_router, reports, topic_threshold)
             local_reports_text = json.dumps(grouping['payload'], ensure_ascii=False)
             runner.progress(f"Grouped {grouping['sentences']} sentences into {grouping['groups']} topics "
                             f"({grouping['cross_window_groups']} across windows)")
-        if final_evidence_budget:
-            runner.progress('Final summary semantic evidence retrieval started')
-            evidence = retrieve_evidence(runner.tokenizer, runner.semantic_router,
-                prefix, blocks, selected, reports, budget=final_evidence_budget)
-            runner.progress(f'Final evidence: {len(evidence["evidence"])} blocks, '
-                            f'{evidence["text_tokens"]} text tokens')
-        if use_decision_table:
-            decision_table = decode('decision_table', decision_table_request(reports), selected,
-                runner.config.summary_seed, runner.config.summary_temperature,
-                runner.config.summary_top_p, runner.config.repetition_penalty)
-        request = summary_request(reports, evidence['evidence'] if evidence is not None else None,
-                                  grouped_text=local_reports_text if grouping else None,
-                                  decision_status_guidance=decision_status_guidance,
-                                  decision_table=decision_table, source_excerpts=source_excerpts, reports_only=reports_only)
-    synthesis_positions = None if reports_only else selected
-    answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, synthesis_positions, runner.config.summary_seed,
+        request = summary_request(reports, grouped_text=local_reports_text if grouping else None,
+                                  decision_status_guidance=decision_status_guidance)
+    answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
     return answer, dict(communication=communication, input_layout='selected_context_windows',
-        synthesis_selected_positions=list(synthesis_positions or ()),
+        synthesis_selected_positions=list(selected),
         transcript_tokens=transcript_tokens, target_specialist_parts=parts, actual_specialist_windows=len(windows),
         reports=reports, windows=windows, stages=stages, thinking_outputs=thinking_outputs,
         pipeline_seconds=time.perf_counter()-started,
         text_payload_bytes=len(local_reports_text.encode('utf-8')),
-        **({'topic_grouping': grouping} if grouping else {}),
-        **({'final_evidence': evidence} if evidence is not None else {}),
-        **({'decision_table': decision_table} if decision_table is not None else {}))
+        **({'topic_grouping': grouping} if grouping else {}))

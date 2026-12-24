@@ -182,6 +182,19 @@ flowchart TD
 
 在这批先导样本中，按窗口相对单 Agent 的较大差值出现在最终状态正确率。按议题相对按窗口的覆盖率略高，但最终状态正确率较低。正式 LLM 评审优先扩展 `narrative_status` 对 `direct_narrative`，同时报告覆盖率和最终状态正确率。保留议题分组作为汇总方式的消融条件。以上为单轮自动评审的描述性结果。
 
+### AMI100 正式 LLM 盲评与最终工作流
+
+在 99 场有可用配对摘要的 AMI 会议中，前 10 场用于先导评审和工作流选择。正式结果使用其余 **89 场**。按窗口工作流 `narrative_status` 与单 Agent `direct_narrative` 在全部 89 场上完成盲评。两项指标均有 89 个有效配对，使用相同单轮评审规则，按场次交替安排 A/B。
+
+| 指标 | 按窗口 | 单 Agent | 差值（百分点） | 按窗口胜 / 负 / 平 |
+|---|---:|---:|---:|---:|
+| 关键决策与行动覆盖率 | **53.90%** | 42.88% | **+11.02** | 54 / 18 / 17 |
+| 最终决策状态正确率 | **60.70%** | 53.61% | **+7.09** | 52 / 19 / 18 |
+
+覆盖率计入完整保留的事项。最终决策状态正确率的分母包含遗漏的适用事项。上述均值和胜负次数来自 89 场完成时的监控输出。待从服务器正式报告核对配对 bootstrap 95% 区间及包含先导样本的 99 场全量汇总。LLM 盲评分数属于自动估计。
+
+论文最终工作流采用 **按窗口汇总 `narrative_status`**。正式盲评的两项均值均领先单 Agent，另有 99 场 AlignScore 配对差 +0.0232（95% 区间 [+0.0063, +0.0397]）。`narrative_topics` 作为汇总输入组织方式的消融保留。
+
 ## 6. 可引用的论文依据
 
 | 论文可讨论的问题 | 论文提供的依据 |
@@ -204,5 +217,6 @@ flowchart TD
 | 扩样计划输出位置 | `test_result/quality_ami90_narrative/llm_judge_mesa/` |
 | AMI100 三组 ROUGE、BERTScore、AlignScore 与逐样本分数 | `test_result/narrative_topics_alignscore_ami100/<run>/evaluation/{paired_alignscore.txt,summary.txt,per_sample.csv,rouge.json,bertscore.json,alignscore.json,pairs.json}` |
 | AMI100 同批 10 场 LLM 先导盲评 | `test_result/narrative_topics_alignscore_ami100/<run>/evaluation/llm_judge_pilot10/summary_all.txt`，各配对子目录保存清单、判定和理由 |
+| AMI100 正式 LLM 盲评 | `test_result/narrative_topics_alignscore_ami100/<run>/evaluation/llm_judge_formal_status_vs_direct/{paired_formal_results.txt,summary.txt,per_sample.csv,judgments/}` |
 
 本文数字来自项目历史记录和用户提供的服务器报告。正式论文可从配对 CSV 与原始裁判 JSON 重新计算差值、区间和分歧，并结合需要核查的原文片段解释具体案例。
