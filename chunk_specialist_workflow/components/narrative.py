@@ -16,6 +16,23 @@ KNOWLEDGE_REQUEST = (
     'unsupported assumptions. Use concise notes in the source language, aiming for about 300 tokens.'
 )
 
+MAX_DECISION_QUESTIONS = 8
+DECISION_QUESTION_REQUEST = (
+    'Read the entire meeting and identify the most consequential open or discussed questions '
+    'a summarizer should check before describing decisions and next steps. Consider topics '
+    'raised implicitly as well as direct questions from participants. For each distinct topic, '
+    'name the object, property and options actually discussed. Where relevant, ask whether the '
+    'options compete for the same configuration, can coexist, or apply to different variants, '
+    'conditions or points in time. Ask what the source establishes about adoption, rejection, '
+    'deferral or lack of agreement. A cost calculation, proposal or repeated mention may not '
+    'reflect a decision. Prefer topics revisited at different points and explicit exclusions '
+    'that can be lost when related decisions are combined. '
+    'Write neutral questions only. Do not give answers or assume that a choice or change '
+    'occurred. Use the source language and retain the meeting’s terms. '
+    f'Return at most {MAX_DECISION_QUESTIONS} short questions in source order, one per line, '
+    'each ending in a question mark. Omit headings, explanations and trivial questions.'
+)
+
 
 def knowledge_context(knowledge, *, local=True):
     return (
@@ -64,7 +81,7 @@ NARRATIVE_OUTPUT = (
 DIRECT_NARRATIVE_REQUEST = NARRATIVE_TASK + 'Use the full meeting transcript as source evidence. ' + NARRATIVE_OUTPUT
 
 
-def summary_request(reports, evidence=None, knowledge=None, *, check_decisions=False):
+def summary_request(reports, evidence=None, knowledge=None, *, check_decisions=False, questions=()):
     request = (
         NARRATIVE_TASK +
         'The selected source context is authoritative; the local summaries below are unverified notes. '
@@ -74,6 +91,14 @@ def summary_request(reports, evidence=None, knowledge=None, *, check_decisions=F
         'BEGIN CHRONOLOGICAL LOCAL SUMMARIES\n' +
         json.dumps(reports, ensure_ascii=False) + '\nEND CHRONOLOGICAL LOCAL SUMMARIES'
     )
+    if questions:
+        request += (
+            '\nThe following questions flag decisions and relationships to verify. Use them to '
+            'locate relevant evidence in the selected source and local summaries. Do not infer '
+            'an answer from the wording or include a standalone question-and-answer section. '
+            'Retain supported outcomes and unresolved alternatives in the narrative where material. '
+            '\nBEGIN DECISION QUESTIONS\n' + '\n'.join(questions) + '\nEND DECISION QUESTIONS'
+        )
     if evidence is not None:
         request += (
             '\nThe following selected original speaker excerpts were retrieved for the topics in '

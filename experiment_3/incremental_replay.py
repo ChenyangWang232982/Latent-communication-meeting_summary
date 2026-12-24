@@ -23,7 +23,7 @@ from .random_control import read, replay_model_snapshot
 
 
 SAVED_NARRATIVE = 'narrative_knowledge_final'
-DECISION_MODES = ('decision_check', 'decision_check_no_knowledge')
+DECISION_MODES = ('decision_check', 'decision_check_no_knowledge', 'decision_check_questions')
 REGENERATED_NARRATIVES = ('narrative', 'narrative_evidence', 'narrative_knowledge', SAVED_NARRATIVE)
 
 
@@ -107,7 +107,8 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
                 global_knowledge=mode in ('narrative_knowledge', 'narrative_knowledge_final'),
                 knowledge_for_specialists=mode != SAVED_NARRATIVE,
                 saved_knowledge=knowledge if mode == 'decision_check' else None,
-                check_decisions=check_decisions)
+                check_decisions=check_decisions,
+                decision_questions=mode == 'decision_check_questions')
             source_prefill_tokens = len(prefix)
         (dest / f'{mode}.summary.txt').write_text(answer + '\n', encoding='utf-8')
         atomic_json(dest / f'{mode}.detail.json', detail)
@@ -116,6 +117,11 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
             atomic_json(dest / f'{mode}.evidence.json', evidence)
         if 'global_knowledge' in detail:
             (dest / f'{mode}.knowledge.txt').write_text(detail['global_knowledge'] + '\n', encoding='utf-8')
+        if 'decision_questions' in detail:
+            questions = detail['decision_questions']
+            (dest / f'{mode}.questions.txt').write_text('\n'.join(questions) + ('\n' if questions else ''),
+                                                       encoding='utf-8')
+            runner.progress(f'{source["id"]}: {len(questions)} decision questions passed to synthesis')
         stages = list(detail['stages'].values())
         stats = dict(stages=len(stages), shared_prefill_seconds=prefill_seconds,
             prompt_tokens=sum(s['prompt_tokens'] for s in stages),
@@ -172,7 +178,8 @@ def run(args):
              'selected original speaker excerpts for the final request. Narrative knowledge adds a '
              'full-source contextual reference shared by specialists and synthesis. Narrative knowledge final '
              'provides it only at synthesis. Decision-check modes reuse the previously generated narrative '
-             'reports and differ only in whether they receive the saved global knowledge. '
+             'reports. Final synthesis receives saved global knowledge, no global notes, or newly generated '
+             'decision questions, depending on the mode. '
              'Direct narrative uses the full transcript.'))
     print('Output:', out, flush=True)
     completed = []
@@ -195,7 +202,8 @@ def run(args):
              'Total_input_tokens and seconds_with_prefill include source prefill once. Prompt_tokens and '
              'replay_seconds exclude separate source prefill; direct narrative counts full source in its '
              'single prompt. Structured and narrative variants regenerate specialists; original and incremental '
-             'reuse them. Decision-check modes regenerate only final synthesis from the saved narrative inputs. '
+             'reuse them. Decision-check modes reuse saved narrative reports; the questions mode also '
+             'generates a full-source question list and includes its generation in the replay totals. '
              'Saved selection cost is excluded. ROUGE measures reference similarity.']
     if completed:
         keys = ['stages', 'prompt_tokens', 'output_tokens', 'kv_position_events',
