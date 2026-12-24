@@ -65,34 +65,6 @@ def local_reports_context(reports):
     )
 
 
-def draft_request(reports):
-    return (
-        NARRATIVE_TASK +
-        'Use the local summaries below as the evidence for this draft. Where they disagree, '
-        'preserve uncertainty unless they establish a revision. Reports follow primary-window '
-        'order, and their supplementary evidence may come from other times. ' +
-        NARRATIVE_OUTPUT + local_reports_context(reports)
-    )
-
-
-def review_request(draft):
-    return (
-        'Review the draft against the selected meeting transcript. Check one topic at a time '
-        'for material omissions, incorrect decision states, and conditions attached to the '
-        'wrong option. Look for consequential decisions even if the draft omits the entire topic. '
-        'Use the latest explicit evidence for each option and scope. Check which specific '
-        'options were ruled out, and distinguish trials or cost estimates from actual changes. '
-        'Keep unresolved matters pending and apply each condition only where the evidence supports it. '
-        'Avoid assuming a decision from missing evidence. Preserve the supported parts of the '
-        'draft and revise only where the selected source warrants a change. '
-        'First list material additions and corrections briefly with their evidence, or write '
-        'None if there are no changes. Then write the exact delimiter FINAL_NARRATIVE on its own '
-        'line and follow it with the complete revised summary in natural-language prose. '
-        'Use the source language. '
-        '\nBEGIN UNVERIFIED DRAFT\n' + draft + '\nEND UNVERIFIED DRAFT'
-    )
-
-
 def decision_table_request(reports):
     return (
         'Use the selected source to resolve the meeting’s consequential choices. Use local summaries '

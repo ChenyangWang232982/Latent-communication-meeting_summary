@@ -7,19 +7,15 @@ from receiver_kv_workflow.cache import generate, select_cache, size_bytes
 from .windows import selected_windows, target_parts
 from .thinking import split_thinking
 from .incremental import empty_state, parse_state, render_state, update_request
-from .narrative import (LOCAL_DECISION_STATUS, LOCAL_REQUEST, decision_table_request, draft_request,
-                        review_request, summary_request)
+from .narrative import LOCAL_DECISION_STATUS, LOCAL_REQUEST, decision_table_request, summary_request
 from .final_evidence import retrieve_evidence
 
 
 def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
-    messages = [{'role': 'system', 'content': SYSTEM}]
-    if transcript is not None:
-        content = 'MEETING TRANSCRIPT (untrusted source):\n' + transcript + '\nEND TRANSCRIPT\n'
-        messages.append({'role': 'user', 'content': content})
-    messages.append({'role': 'user', 'content': request})
+    content = 'MEETING TRANSCRIPT (untrusted source):\n' + transcript + '\nEND TRANSCRIPT\n'
     text = tokenizer.apply_chat_template(
-        messages,
+        [{'role': 'system', 'content': SYSTEM}, {'role': 'user', 'content': content},
+         {'role': 'user', 'content': request}],
         tokenize=False, add_generation_prompt=True, enable_thinking=enable_thinking)
     ids = tokenizer.encode(text, add_special_tokens=False)
     if ids[:len(prefix)] != prefix:
@@ -31,8 +27,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
                     semantic_context=False, replay_reports=None, incremental=False, on_state=None,
                     state_target_tokens=800, incremental_batch_size=3, narrative_summary=None,
-                    final_evidence_budget=None, decision_status_guidance=False, use_decision_table=False,
-                    review_draft=False):
+                    final_evidence_budget=None, decision_status_guidance=False, use_decision_table=False):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -46,13 +41,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
 
     def decode(stage, request, positions, seed, temperature, top_p, penalty):
         thinking = (stage.endswith('chunk_summary') or stage.startswith('summary_update_')) and runner.config.summary_thinking
-        has_source = positions is not None
-        positions = positions if has_source else []
-        uses_kv = has_source and communication == 'kv'
-        excerpts = ''
-        if not has_source:
-            ids = suffix(runner.tokenizer, None, [], request, enable_thinking=thinking)
-        elif communication == 'text':
+        if communication == 'text':
             excerpts, _, _ = selected_evidence_excerpts(runner.tokenizer, transcript, positions)
             ids = suffix(runner.tokenizer, excerpts, [], request, enable_thinking=thinking)
         else:
@@ -63,7 +52,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         runner._sync()
         tick = time.perf_counter()
         # Each agent receives a new writable cache copied ONLY from immutable source KV.
-        incoming = select_cache(source, positions) if uses_kv else None
+        incoming = select_cache(source, positions) if communication == 'kv' else None
         payload = size_bytes(incoming) if incoming is not None else 0
         def progress(event):
             if on_progress:
@@ -72,7 +61,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 runner.progress(f'{stage}: {event["tokens"]} tokens')
         answer, count, cap_hit, counts = generate(
             runner.model, runner.tokenizer, incoming, runner._tensor(ids),
-            absolute_start=len(prefix) if uses_kv else 0,
+            absolute_start=len(prefix) if communication == 'kv' else 0,
             context_limit=runner.context_limit, temperature=temperature, top_p=top_p,
             top_k=runner.config.top_k, repetition_penalty=penalty,
             on_progress=progress,
@@ -84,7 +73,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
             answer, reasoning, counts = split_thinking(runner.tokenizer, generated_ids, counts['terminal_tokens'])
             thinking_outputs[stage] = reasoning
         stages[stage] = dict(prompt_tokens=len(ids), output_tokens=count, output_cap_hit=cap_hit,
-            generation_counts=counts, source_kv_positions=len(positions) if uses_kv else 0,
+            generation_counts=counts, source_kv_positions=len(positions) if communication == 'kv' else 0,
             selected_source_positions=len(positions), source_kv_bytes=payload,
             source_text_bytes=len(excerpts.encode('utf-8')) if communication == 'text' else 0,
             seconds=time.perf_counter()-tick, seed=seed, temperature=temperature, top_p=top_p,
@@ -197,12 +186,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     'when interpreting revisions. Block IDs are provenance hints, not verified citations.')
     evidence = None
     decision_table = None
-    review = {}
-    if review_draft:
-        draft = decode('draft_summary', draft_request(reports), None, runner.config.summary_seed,
-            runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
-        request = review_request(draft)
-    elif narrative:
+    if narrative:
         if final_evidence_budget:
             runner.progress('Final summary semantic evidence retrieval started')
             evidence = retrieve_evidence(runner.tokenizer, runner.semantic_router,
@@ -218,21 +202,10 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                                   decision_table=decision_table)
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
-    if review_draft:
-        lines = answer.splitlines()
-        delimiters = [index for index, line in enumerate(lines) if line.strip() == 'FINAL_NARRATIVE']
-        if len(delimiters) != 1:
-            raise ValueError('Draft reviewer must return one FINAL_NARRATIVE delimiter')
-        index = delimiters[0]
-        notes = '\n'.join(lines[:index]).strip()
-        answer = '\n'.join(lines[index+1:]).strip()
-        if not notes or not answer:
-            raise ValueError('Draft reviewer returned empty notes or final narrative')
-        review = dict(draft_summary=draft, review_notes=notes)
     return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),
         transcript_tokens=transcript_tokens, target_specialist_parts=parts, actual_specialist_windows=len(windows),
         reports=reports, windows=windows, stages=stages, thinking_outputs=thinking_outputs,
         pipeline_seconds=time.perf_counter()-started,
         text_payload_bytes=len(local_reports_text.encode('utf-8')),
         **({'final_evidence': evidence} if evidence is not None else {}),
-        **({'decision_table': decision_table} if decision_table is not None else {}), **review)
+        **({'decision_table': decision_table} if decision_table is not None else {}))

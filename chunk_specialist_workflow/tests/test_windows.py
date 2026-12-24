@@ -87,30 +87,6 @@ class ChunkSpecialistTest(unittest.TestCase):
         self.assertIn(request, summary_prompt)
         self.assertIn(table, summary_prompt)
 
-        draft = 'The team discussed the LCD.'
-        final = 'The team ruled out the LCD.'
-        notes = 'Clarified the LCD decision.'
-        responses = [(draft, 2, False, {}), (f'{notes}\nFINAL_NARRATIVE\n{final}', 3, False, {})]
-        with patch(target+'suffix', return_value=[9]) as suffix, \
-             patch(target+'generate', side_effect=responses) as generate, \
-             patch(target+'select_cache', return_value=[]) as select:
-            answer, replay = run_specialists(runner, 'source', [0, 1, 2], [0], [0, 1, 2],
-                object(), [], transcript_tokens=2048, windows=windows, semantic_context=True,
-                replay_reports=result['reports'], review_draft=True)
-        self.assertEqual(list(replay['stages']), ['draft_summary', 'chunk_summary'])
-        self.assertEqual(replay['draft_summary'], draft)
-        self.assertEqual(replay['review_notes'], notes)
-        self.assertEqual(answer, final)
-        self.assertEqual(suffix.call_args_list[0].args[1:3], (None, []))
-        self.assertIn(handoff, suffix.call_args_list[0].args[3])
-        self.assertIn(draft, suffix.call_args_list[1].args[3])
-        self.assertNotIn(handoff, suffix.call_args_list[1].args[3])
-        self.assertIsNone(generate.call_args_list[0].args[2])
-        self.assertEqual(generate.call_args_list[0].kwargs['absolute_start'], 0)
-        self.assertEqual(replay['stages']['draft_summary']['source_kv_positions'], 0)
-        self.assertEqual(replay['stages']['chunk_summary']['source_kv_positions'], 3)
-        select.assert_called_once()
-
     def test_text_control_uses_identical_windows_requests_and_decoding_without_source_cache(self):
         import torch
         from receiver_kv_workflow.engine import ReceiverKVConfig
