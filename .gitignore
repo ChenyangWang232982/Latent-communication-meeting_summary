@@ -79,3 +79,7 @@ meeting_evaluation/output/*
 .env
 .env.*
 !.env.example
+
+# Local thesis writing files
+/thesis_draft/
+/THESIS_OUTLINE_ZH.md
