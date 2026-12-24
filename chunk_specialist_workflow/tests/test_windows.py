@@ -55,6 +55,20 @@ class ChunkSpecialistTest(unittest.TestCase):
         self.assertIn(handoff, guided[-1])
         self.assertEqual([call.args[1] for call in select.call_args_list], [[0, 1], [0, 2], [0, 1, 2]])
 
+        with patch(target+'suffix', return_value=[9]) as suffix, \
+             patch(target+'generate', return_value=outputs[-1]), \
+             patch(target+'select_cache', return_value=[]) as select:
+            _, replay = run_specialists(runner, 'source', [0, 1, 2], [0], [0, 1, 2],
+                object(), [], transcript_tokens=2048, windows=windows, semantic_context=True,
+                replay_reports=result['reports'], decision_status_guidance=True)
+        self.assertEqual(list(replay['stages']), ['chunk_summary'])
+        self.assertEqual(replay['reports'], result['reports'])
+        select.assert_called_once()
+        self.assertEqual(select.call_args.args[1], [0, 1, 2])
+        request = suffix.call_args.args[3]
+        self.assertIn(handoff, request)
+        self.assertIn('each qualifier next to the specific option it modifies', request)
+
     def test_text_control_uses_identical_windows_requests_and_decoding_without_source_cache(self):
         import torch
         from receiver_kv_workflow.engine import ReceiverKVConfig

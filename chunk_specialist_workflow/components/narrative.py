@@ -29,12 +29,15 @@ LOCAL_DECISION_STATUS = (
 )
 
 FINAL_DECISION_STATUS = (
-    '\nBefore writing, silently reconcile the status of each material choice against the selected '
-    'source. Keep the last explicitly supported decision and its scope. A later proposal, trial or '
-    'estimate does not supersede it. Name individually the material options the team ruled out, '
-    'including those discussed as a group. Keep deferred choices pending and separate them from '
-    'decisions whose implementation details remain open. Check that the conclusion preserves '
-    'these statuses and does not contradict the preceding prose.'
+    '\nBefore writing, silently reconcile the status of each material option against the selected '
+    'source, one option at a time. Use the latest explicitly supported decision for that option '
+    'and scope. A later proposal, trial or estimate does not supersede it. Carry an earlier condition '
+    'into the final outcome only when the evidence shows it still applies to that option and status. '
+    'If useful, describe conditions attached only to an earlier proposal in a separate sentence '
+    'about that proposal. When grouping decisions, name each material option ruled out and place '
+    'each qualifier next to the specific option it modifies. Use separate sentences if the scope '
+    'would otherwise be ambiguous. Keep deferred choices pending and separate them from decisions '
+    'whose implementation details remain open. Check that the conclusion preserves these statuses.'
 )
 
 

@@ -25,7 +25,8 @@ from .random_control import read, replay_model_snapshot
 NARRATIVE_MODES = ('narrative', 'narrative_evidence', 'narrative_status')
 
 
-def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evidence_budget=1200):
+def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evidence_budget=1200,
+           *, status_case=None):
     source = read(case / 'source.json')
     saved = read(case / 'semantic.specialists.json')
     selection = read(case / 'selection.json')
@@ -39,6 +40,14 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
     if [r['window'] for r in reports] != list(range(len(windows))) or any(
             not set(window['positions']).issubset(retained) for window in windows):
         raise ValueError('Saved report/window mapping or selection mismatch')
+    if status_case is not None:
+        status = read(status_case / 'narrative_status.detail.json')
+        reports = status['reports']
+        if (status['synthesis_selected_positions'] != selected or status['windows'] != windows
+                or [r['window'] for r in reports] != list(range(len(windows)))):
+            raise ValueError('Saved narrative_status reports do not match the source selection and windows')
+        previous = (status_case / 'narrative_status.summary.txt').read_text(encoding='utf-8')
+        (dest / 'narrative_status.previous.summary.txt').write_text(previous, encoding='utf-8')
     blocks = speaker_units(runner.tokenizer, transcript, prefix, protected) if 'narrative_evidence' in modes else []
     results = {}
     cache, prefill_seconds = None, 0.0
@@ -80,9 +89,10 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
                 from vector.routing import SemanticRouter
                 runner.progress('loading embedding model for final evidence')
                 runner.semantic_router = SemanticRouter(runner.config.embedding_model, str(runner.device))
+            regenerate = status_case is None and mode in (*NARRATIVE_MODES, 'structured')
             answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, blocks,
                 transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
-                replay_reports=None if mode in (*NARRATIVE_MODES, 'structured') else reports,
+                replay_reports=None if regenerate else reports,
                 incremental=mode == 'incremental',
                 narrative_summary=mode in NARRATIVE_MODES,
                 on_generation=live, on_state=save_state, state_target_tokens=state_target_tokens,
@@ -125,6 +135,14 @@ def run(args):
     if not cases:
         raise ValueError('No matching samples after applying --sample-id and --skip-samples')
     cases = cases[:args.num_samples or None]
+    status_run = args.status_run.resolve() if args.status_run else None
+    if status_run is not None:
+        status_manifest = read(status_run / 'manifest.json')
+        status_cases = {(index, str(sid)) for index, sid in status_manifest['cases']}
+        if (Path(status_manifest['source_run']).resolve() != root
+                or 'narrative_status' not in status_manifest['modes']
+                or any((index, str(sid)) not in status_cases for index, sid in cases)):
+            raise ValueError('--status-run must contain narrative_status for the requested source and samples')
     runtime = read(root / 'runtime.json') if (root / 'runtime.json').exists() else {}
     config = ReceiverKVConfig(**manifest['config'])
     model, identity = replay_model_snapshot(config.model, runtime.get('model_revision'))
@@ -134,14 +152,16 @@ def run(args):
     out = args.output_dir / datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     out.mkdir(parents=True)
     atomic_json(out / 'manifest.json', dict(source_run=str(root), cases=cases, model=identity,
-        modes=args.modes, incremental_evidence='saved semantic window positions',
+        modes=args.modes, status_run=str(status_run) if status_run else None,
+        incremental_evidence='saved semantic window positions',
         state_target_tokens=args.state_target_tokens, batch_size=args.batch_size,
         evidence_budget=args.evidence_budget, embedding_model=config.embedding_model,
         note='Workflow modes reuse the saved source selection and semantic windows. Original and incremental '
              'reuse specialist reports. Structured and narrative regenerate their own specialist reports '
              'and perform one global selected-KV synthesis. Narrative evidence additionally retrieves '
              'selected original speaker excerpts for the final request. Narrative status adds decision-status '
-             'instructions to each specialist and to final synthesis. '
+             'instructions to each specialist and to final synthesis. With --status-run, it reuses saved '
+             'narrative_status reports and reruns only synthesis. '
              'Direct narrative uses the full transcript.'))
     print('Output:', out, flush=True)
     completed = []
@@ -151,7 +171,8 @@ def run(args):
         try:
             with runner.torch.inference_mode():
                 completed.append(replay(runner, root / dest.name, dest, args.modes,
-                                        args.state_target_tokens, args.batch_size, args.evidence_budget))
+                                        args.state_target_tokens, args.batch_size, args.evidence_budget,
+                                        status_case=status_run / dest.name if status_run else None))
         except Exception as exc:
             atomic_json(dest / 'failure.json', dict(error_type=type(exc).__name__, error=str(exc)))
             print(f'{sample_id}: {exc}', flush=True)
@@ -163,7 +184,7 @@ def run(args):
              'Total_input_tokens and seconds_with_prefill include source prefill once. Prompt_tokens and '
              'replay_seconds exclude separate source prefill; direct narrative counts full source in its '
              'single prompt. Structured and narrative variants regenerate specialists; original and incremental '
-             'reuse them. '
+             'reuse them. With --status-run, narrative_status reuses the saved reports and reruns only synthesis. '
              'Saved selection cost is excluded. ROUGE measures reference similarity.']
     if completed:
         keys = ['stages', 'prompt_tokens', 'output_tokens', 'kv_position_events',
@@ -184,6 +205,8 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-run', type=Path, required=True)
+    parser.add_argument('--status-run', type=Path,
+                        help='Reuse saved narrative_status reports from this replay run')
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/incremental_replay'))
     parser.add_argument('--sample-id', action='append', help='Repeat to select multiple sample IDs')
     parser.add_argument('--skip-samples', type=int, default=0, help='Skip this many matching records before taking --num-samples')
@@ -201,4 +224,6 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.skip_samples < 0 or args.num_samples < 0:
         parser.error('Sample counts must be non-negative')
+    if args.status_run is not None and args.modes != ['narrative_status']:
+        parser.error('--status-run requires --modes narrative_status')
     run(args)
