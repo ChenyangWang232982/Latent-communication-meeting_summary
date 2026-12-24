@@ -27,7 +27,8 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
                     semantic_context=False, replay_reports=None, incremental=False, on_state=None,
                     state_target_tokens=800, incremental_batch_size=3, narrative_summary=None,
-                    final_evidence_budget=None, global_knowledge=False, knowledge_for_specialists=True):
+                    final_evidence_budget=None, global_knowledge=False, knowledge_for_specialists=True,
+                    saved_knowledge=None, check_decisions=False):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -82,7 +83,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
             raise RuntimeError(f'{stage}: model context exhausted before EOS')
         return answer
 
-    knowledge = None
+    knowledge = saved_knowledge
     if narrative and global_knowledge:
         knowledge = decode('global_context', KNOWLEDGE_REQUEST, list(range(len(prefix))),
             runner.config.summary_seed, runner.config.specialist_temperature,
@@ -198,7 +199,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
             runner.progress(f'Final evidence: {len(evidence["evidence"])} blocks, '
                             f'{evidence["text_tokens"]} text tokens')
         request = summary_request(reports, evidence['evidence'] if evidence is not None else None,
-                                  knowledge=knowledge)
+                                  knowledge=knowledge, check_decisions=check_decisions)
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
     return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),

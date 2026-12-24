@@ -22,7 +22,13 @@ from receiver_kv_workflow.speaker_blocks import speaker_units
 from .random_control import read, replay_model_snapshot
 
 
-def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evidence_budget=1200):
+SAVED_NARRATIVE = 'narrative_knowledge_final'
+DECISION_MODES = ('decision_check', 'decision_check_no_knowledge')
+REGENERATED_NARRATIVES = ('narrative', 'narrative_evidence', 'narrative_knowledge', SAVED_NARRATIVE)
+
+
+def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evidence_budget=1200,
+           *, narrative_case=None):
     source = read(case / 'source.json')
     saved = read(case / 'semantic.specialists.json')
     selection = read(case / 'selection.json')
@@ -36,6 +42,17 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
     if [r['window'] for r in reports] != list(range(len(windows))) or any(
             not set(window['positions']).issubset(retained) for window in windows):
         raise ValueError('Saved report/window mapping or selection mismatch')
+    if narrative_case is not None:
+        narrative = read(narrative_case / f'{SAVED_NARRATIVE}.detail.json')
+        narrative_reports = narrative['reports']
+        knowledge = narrative['global_knowledge']
+        if (narrative['synthesis_selected_positions'] != selected
+                or narrative['windows'] != windows
+                or [r['window'] for r in narrative_reports] != list(range(len(windows)))
+                or not isinstance(knowledge, str) or not knowledge.strip()):
+            raise ValueError('Saved narrative selection, windows, reports or knowledge mismatch')
+        original_answer = (narrative_case / f'{SAVED_NARRATIVE}.summary.txt').read_text(encoding='utf-8')
+        (dest / f'{SAVED_NARRATIVE}.saved.summary.txt').write_text(original_answer, encoding='utf-8')
     blocks = speaker_units(runner.tokenizer, transcript, prefix, protected) if 'narrative_evidence' in modes else []
     results = {}
     cache, prefill_seconds = None, 0.0
@@ -77,18 +94,20 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
                 from vector.routing import SemanticRouter
                 runner.progress('loading embedding model for final evidence')
                 runner.semantic_router = SemanticRouter(runner.config.embedding_model, str(runner.device))
+            check_decisions = mode in DECISION_MODES
+            mode_reports = narrative_reports if check_decisions else reports
             answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, blocks,
                 transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
-                replay_reports=None if mode in ('narrative', 'structured', 'narrative_evidence',
-                                                'narrative_knowledge', 'narrative_knowledge_final') else reports,
+                replay_reports=None if mode in (*REGENERATED_NARRATIVES, 'structured') else mode_reports,
                 incremental=mode == 'incremental',
-                narrative_summary=mode in ('narrative', 'narrative_evidence', 'narrative_knowledge',
-                                           'narrative_knowledge_final'),
+                narrative_summary=mode in (*REGENERATED_NARRATIVES, *DECISION_MODES),
                 on_generation=live, on_state=save_state, state_target_tokens=state_target_tokens,
                 incremental_batch_size=batch_size,
                 final_evidence_budget=evidence_budget if mode == 'narrative_evidence' else None,
                 global_knowledge=mode in ('narrative_knowledge', 'narrative_knowledge_final'),
-                knowledge_for_specialists=mode != 'narrative_knowledge_final')
+                knowledge_for_specialists=mode != SAVED_NARRATIVE,
+                saved_knowledge=knowledge if mode == 'decision_check' else None,
+                check_decisions=check_decisions)
             source_prefill_tokens = len(prefix)
         (dest / f'{mode}.summary.txt').write_text(answer + '\n', encoding='utf-8')
         atomic_json(dest / f'{mode}.detail.json', detail)
@@ -122,11 +141,18 @@ def run(args):
     root = args.source_run.resolve()
     manifest = read(root / 'manifest.json')
     cases = [(i, s) for i, s in enumerate(manifest['sample_ids'])
-             if args.sample_id is None or str(s) == args.sample_id]
+             if not args.sample_id or str(s) in args.sample_id]
     cases = cases[args.skip_samples:]
     if not cases:
         raise ValueError('No matching samples after applying --sample-id and --skip-samples')
     cases = cases[:args.num_samples or None]
+    narrative_run = args.narrative_run.resolve() if args.narrative_run else None
+    if narrative_run is not None:
+        narrative_manifest = read(narrative_run / 'manifest.json')
+        narrative_cases = {(index, str(sid)) for index, sid in narrative_manifest['cases']}
+        if (Path(narrative_manifest['source_run']).resolve() != root
+                or any((index, str(sid)) not in narrative_cases for index, sid in cases)):
+            raise ValueError('Narrative replay does not match the source run and requested samples')
     runtime = read(root / 'runtime.json') if (root / 'runtime.json').exists() else {}
     config = ReceiverKVConfig(**manifest['config'])
     model, identity = replay_model_snapshot(config.model, runtime.get('model_revision'))
@@ -136,7 +162,8 @@ def run(args):
     out = args.output_dir / datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     out.mkdir(parents=True)
     atomic_json(out / 'manifest.json', dict(source_run=str(root), cases=cases, model=identity,
-        modes=args.modes, incremental_evidence='saved semantic window positions',
+        modes=args.modes, narrative_run=str(narrative_run) if narrative_run else None,
+        incremental_evidence='saved semantic window positions',
         state_target_tokens=args.state_target_tokens, batch_size=args.batch_size,
         evidence_budget=args.evidence_budget, embedding_model=config.embedding_model,
         note='Workflow modes reuse the saved source selection and semantic windows. Original and incremental '
@@ -144,7 +171,9 @@ def run(args):
              'and perform one global selected-KV synthesis. Narrative evidence additionally retrieves '
              'selected original speaker excerpts for the final request. Narrative knowledge adds a '
              'full-source contextual reference shared by specialists and synthesis. Narrative knowledge final '
-             'provides it only at synthesis. Direct narrative uses the full transcript.'))
+             'provides it only at synthesis. Decision-check modes reuse the previously generated narrative '
+             'reports and differ only in whether they receive the saved global knowledge. '
+             'Direct narrative uses the full transcript.'))
     print('Output:', out, flush=True)
     completed = []
     for index, sample_id in cases:
@@ -153,7 +182,8 @@ def run(args):
         try:
             with runner.torch.inference_mode():
                 completed.append(replay(runner, root / dest.name, dest, args.modes,
-                                        args.state_target_tokens, args.batch_size, args.evidence_budget))
+                                        args.state_target_tokens, args.batch_size, args.evidence_budget,
+                                        narrative_case=narrative_run / dest.name if narrative_run else None))
         except Exception as exc:
             atomic_json(dest / 'failure.json', dict(error_type=type(exc).__name__, error=str(exc)))
             print(f'{sample_id}: {exc}', flush=True)
@@ -165,7 +195,8 @@ def run(args):
              'Total_input_tokens and seconds_with_prefill include source prefill once. Prompt_tokens and '
              'replay_seconds exclude separate source prefill; direct narrative counts full source in its '
              'single prompt. Structured and narrative variants regenerate specialists; original and incremental '
-             'reuse them. Saved selection cost is excluded. ROUGE measures reference similarity.']
+             'reuse them. Decision-check modes regenerate only final synthesis from the saved narrative inputs. '
+             'Saved selection cost is excluded. ROUGE measures reference similarity.']
     if completed:
         keys = ['stages', 'prompt_tokens', 'output_tokens', 'kv_position_events',
                 'final_answer_tokens', 'replay_seconds', 'total_input_tokens', 'seconds_with_prefill',
@@ -186,12 +217,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-run', type=Path, required=True)
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/incremental_replay'))
-    parser.add_argument('--sample-id')
+    parser.add_argument('--sample-id', action='append', help='Repeat to select multiple sample IDs')
+    parser.add_argument('--narrative-run', type=Path, help='Saved narrative_knowledge_final replay used by decision-check modes')
     parser.add_argument('--skip-samples', type=int, default=0, help='Skip this many matching records before taking --num-samples')
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
     parser.add_argument('--modes', nargs='+', choices=('original', 'incremental', 'structured', 'narrative',
                                                      'narrative_evidence', 'narrative_knowledge', 'narrative_knowledge_final',
-                                                     'direct_narrative'),
+                                                     'direct_narrative', *DECISION_MODES),
                         default=['original', 'incremental'])
     parser.add_argument('--state-target-tokens', type=int, default=800,
                         help='Soft prompt target for the rendered incremental state')
@@ -203,4 +235,6 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.skip_samples < 0 or args.num_samples < 0:
         parser.error('Sample counts must be non-negative')
+    if any(mode in DECISION_MODES for mode in args.modes) != (args.narrative_run is not None):
+        parser.error('Use --narrative-run with decision-check modes')
     run(args)

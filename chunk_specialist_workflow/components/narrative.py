@@ -64,7 +64,7 @@ NARRATIVE_OUTPUT = (
 DIRECT_NARRATIVE_REQUEST = NARRATIVE_TASK + 'Use the full meeting transcript as source evidence. ' + NARRATIVE_OUTPUT
 
 
-def summary_request(reports, evidence=None, knowledge=None):
+def summary_request(reports, evidence=None, knowledge=None, *, check_decisions=False):
     request = (
         NARRATIVE_TASK +
         'The selected source context is authoritative; the local summaries below are unverified notes. '
@@ -86,7 +86,7 @@ def summary_request(reports, evidence=None, knowledge=None):
             '\n'.join(evidence_line(row) for row in evidence) +
             '\nEND CHRONOLOGICAL SOURCE EVIDENCE'
         )
-    if knowledge is not None:
+    if knowledge is not None or check_decisions:
         request += (
             '\nBefore writing, silently check coverage of the major discussion topics and '
             'participants’ substantive contributions across the entire meeting. Retain the salient '
@@ -97,5 +97,15 @@ def summary_request(reports, evidence=None, knowledge=None):
             'Avoid generic concluding sentences in place of concrete outcomes. Aim for roughly '
             '300–400 tokens of natural-language prose for a typical meeting, adding detail when '
             'needed to cover important supported information. Return the summary only.'
+        )
+    if check_decisions:
+        request += (
+            '\nBefore writing, silently verify the status of each consequential choice against '
+            'the selected source. Distinguish what was adopted, explicitly ruled out, left '
+            'provisional, or deferred. Retain material exclusions by name when summarizing grouped '
+            'decisions. A cost calculation, proposal or later mention alone does not change an '
+            'existing decision. If the notes disagree, use explicit evidence of agreement or '
+            'revision in source order. Keep uncertain outcomes qualified and never describe '
+            'the same choice as both agreed and unresolved. Return prose only.'
         )
     return request
