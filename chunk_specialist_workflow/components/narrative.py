@@ -18,19 +18,24 @@ KNOWLEDGE_REQUEST = (
 
 MAX_DECISION_QUESTIONS = 8
 DECISION_QUESTION_REQUEST = (
-    'Read the entire meeting and identify the most consequential open or discussed questions '
-    'a summarizer should check before describing decisions and next steps. Consider topics '
-    'raised implicitly as well as direct questions from participants. For each distinct topic, '
-    'name the object, property and options actually discussed. Where relevant, ask whether the '
-    'options compete for the same configuration, can coexist, or apply to different variants, '
-    'conditions or points in time. Ask what the source establishes about adoption, rejection, '
-    'deferral or lack of agreement. A cost calculation, proposal or repeated mention may not '
-    'reflect a decision. Prefer topics revisited at different points and explicit exclusions '
-    'that can be lost when related decisions are combined. '
-    'Write neutral questions only. Do not give answers or assume that a choice or change '
-    'occurred. Use the source language and retain the meeting’s terms. '
-    f'Return at most {MAX_DECISION_QUESTIONS} short questions in source order, one per line, '
-    'each ending in a question mark. Omit headings, explanations and trivial questions.'
+    'Read the entire meeting and write questions that help a summarizer verify what the team '
+    'actually decided. Look for confirmations and recaps throughout the meeting, including at the end. '
+    'Rank questions in this order: first, consequential explicit approvals, commitments and '
+    'exclusions; second, earlier choices that may have been revised, narrowed or retained; '
+    'third, material issues explicitly left open or deferred. Give each named feature in an '
+    'explicitly approved or excluded group a place in the question, even when it was mentioned '
+    'only briefly. A question may name several features that were addressed together. '
+    'Use one question per distinct decision. Combine repeated discussion of the same decision '
+    'across the meeting, including its scope, conditions or product variants when relevant. '
+    'Name the object, property and alternatives mentioned in the source. When options may coexist '
+    'or apply to different configurations, ask which configuration or condition each applies to. '
+    'Ask what the team confirmed and whether a proposal or cost estimate actually changed the '
+    'previous choice. Frame each question so it can be answered from the transcript. Avoid asking '
+    'what the team should do or speculating about future feasibility. '
+    'Use neutral wording that leaves the outcome open. Do not supply answers or assume that '
+    'a choice or change occurred. Use the source language and keep the meeting’s terms. '
+    f'Return at most {MAX_DECISION_QUESTIONS} short questions in priority order, one per line, '
+    'each ending in a question mark. Omit headings and explanations.'
 )
 
 
