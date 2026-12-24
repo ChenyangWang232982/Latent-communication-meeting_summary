@@ -123,8 +123,9 @@ def run(args):
     manifest = read(root / 'manifest.json')
     cases = [(i, s) for i, s in enumerate(manifest['sample_ids'])
              if args.sample_id is None or str(s) == args.sample_id]
+    cases = cases[args.skip_samples:]
     if not cases:
-        raise ValueError('No matching sample ID')
+        raise ValueError('No matching samples after applying --sample-id and --skip-samples')
     cases = cases[:args.num_samples or None]
     runtime = read(root / 'runtime.json') if (root / 'runtime.json').exists() else {}
     config = ReceiverKVConfig(**manifest['config'])
@@ -186,6 +187,7 @@ if __name__ == '__main__':
     parser.add_argument('--source-run', type=Path, required=True)
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/incremental_replay'))
     parser.add_argument('--sample-id')
+    parser.add_argument('--skip-samples', type=int, default=0, help='Skip this many matching records before taking --num-samples')
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
     parser.add_argument('--modes', nargs='+', choices=('original', 'incremental', 'structured', 'narrative',
                                                      'narrative_evidence', 'narrative_knowledge', 'narrative_knowledge_final',
@@ -198,4 +200,7 @@ if __name__ == '__main__':
                         help='Final narrative evidence text token budget')
     parser.add_argument('--embedding-model', default='Qwen/Qwen3-Embedding-0.6B')
     parser.add_argument('--device', default='cuda')
-    run(parser.parse_args())
+    args = parser.parse_args()
+    if args.skip_samples < 0 or args.num_samples < 0:
+        parser.error('Sample counts must be non-negative')
+    run(args)
