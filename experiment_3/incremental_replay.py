@@ -24,7 +24,8 @@ from .random_control import read, replay_model_snapshot
 
 NARRATIVE_MODES = ('narrative', 'narrative_evidence', 'narrative_status')
 DECISION_TABLE_MODE = 'narrative_decision_table'
-STATUS_REPLAY_MODES = ('narrative_status', DECISION_TABLE_MODE, 'direct_narrative')
+DRAFT_REVIEW_MODE = 'narrative_draft_review'
+SAVED_REPORT_MODES = ('narrative_status', DECISION_TABLE_MODE, DRAFT_REVIEW_MODE)
 
 
 def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evidence_budget=1200,
@@ -96,17 +97,21 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
                 transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
                 replay_reports=None if regenerate else reports,
                 incremental=mode == 'incremental',
-                narrative_summary=mode in (*NARRATIVE_MODES, DECISION_TABLE_MODE),
+                narrative_summary=mode in (*NARRATIVE_MODES, DECISION_TABLE_MODE, DRAFT_REVIEW_MODE),
                 on_generation=live, on_state=save_state, state_target_tokens=state_target_tokens,
                 incremental_batch_size=batch_size,
                 final_evidence_budget=evidence_budget if mode == 'narrative_evidence' else None,
                 decision_status_guidance=mode in ('narrative_status', DECISION_TABLE_MODE),
-                use_decision_table=mode == DECISION_TABLE_MODE)
+                use_decision_table=mode == DECISION_TABLE_MODE,
+                review_draft=mode == DRAFT_REVIEW_MODE)
             source_prefill_tokens = len(prefix)
         (dest / f'{mode}.summary.txt').write_text(answer + '\n', encoding='utf-8')
         atomic_json(dest / f'{mode}.detail.json', detail)
         if 'decision_table' in detail:
             (dest / f'{mode}.decisions.md').write_text(detail['decision_table'] + '\n', encoding='utf-8')
+        if 'draft_summary' in detail:
+            (dest / f'{mode}.draft.txt').write_text(detail['draft_summary'] + '\n', encoding='utf-8')
+            (dest / f'{mode}.review.txt').write_text(detail['review_notes'] + '\n', encoding='utf-8')
         evidence = detail.get('final_evidence', {})
         if evidence:
             atomic_json(dest / f'{mode}.evidence.json', evidence)
@@ -167,7 +172,8 @@ def run(args):
              'selected original speaker excerpts for the final request. Narrative status adds decision-status '
              'instructions to each specialist and to final synthesis. With --status-run, it reuses saved '
              'narrative_status reports. Narrative decision table verifies individual decisions in a '
-             'separate generation before synthesis using the same evidence. '
+             'separate generation before synthesis using the same evidence. Draft review writes a '
+             'draft using only the saved reports, then revises it with the selected source KV. '
              'Direct narrative uses the full transcript.'))
     print('Output:', out, flush=True)
     completed = []
@@ -191,7 +197,8 @@ def run(args):
              'replay_seconds exclude separate source prefill; direct narrative counts full source in its '
              'single prompt. Structured and narrative variants regenerate specialists; original and incremental '
              'reuse them. With --status-run, narrative_status reruns only synthesis and narrative_decision_table '
-             'includes both the decision table and synthesis in its totals. '
+             'includes both the decision table and synthesis in its totals. Narrative draft review '
+             'includes reports-only drafting and selected-KV review in its totals. '
              'Saved selection cost is excluded. ROUGE measures reference similarity.']
     if completed:
         keys = ['stages', 'prompt_tokens', 'output_tokens', 'kv_position_events',
@@ -219,7 +226,8 @@ if __name__ == '__main__':
     parser.add_argument('--skip-samples', type=int, default=0, help='Skip this many matching records before taking --num-samples')
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
     parser.add_argument('--modes', nargs='+', choices=('original', 'incremental', 'structured',
-                                                     *NARRATIVE_MODES, DECISION_TABLE_MODE, 'direct_narrative'),
+                                                     *NARRATIVE_MODES, DECISION_TABLE_MODE,
+                                                     DRAFT_REVIEW_MODE, 'direct_narrative'),
                         default=['original', 'incremental'])
     parser.add_argument('--state-target-tokens', type=int, default=800,
                         help='Soft prompt target for the rendered incremental state')
@@ -232,9 +240,10 @@ if __name__ == '__main__':
     if args.skip_samples < 0 or args.num_samples < 0:
         parser.error('Sample counts must be non-negative')
     if args.status_run is not None and (
-            any(mode not in STATUS_REPLAY_MODES for mode in args.modes)
-            or not any(mode in ('narrative_status', DECISION_TABLE_MODE) for mode in args.modes)):
-        parser.error('--status-run requires narrative_status or narrative_decision_table; direct_narrative is optional')
-    if DECISION_TABLE_MODE in args.modes and args.status_run is None:
-        parser.error('narrative_decision_table requires --status-run')
+            any(mode not in (*SAVED_REPORT_MODES, 'direct_narrative') for mode in args.modes)
+            or not any(mode in SAVED_REPORT_MODES for mode in args.modes)):
+        parser.error('--status-run requires narrative_status, narrative_decision_table or narrative_draft_review; '
+                     'direct_narrative is optional')
+    if any(mode in (DECISION_TABLE_MODE, DRAFT_REVIEW_MODE) for mode in args.modes) and args.status_run is None:
+        parser.error('narrative_decision_table and narrative_draft_review require --status-run')
     run(args)
