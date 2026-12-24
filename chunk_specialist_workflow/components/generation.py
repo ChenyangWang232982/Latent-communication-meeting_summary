@@ -27,7 +27,8 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
                     semantic_context=False, replay_reports=None, incremental=False, on_state=None,
                     state_target_tokens=800, incremental_batch_size=3, narrative_summary=None,
-                    final_evidence_budget=None, decision_status_guidance=False, use_decision_table=False):
+                    final_evidence_budget=None, decision_status_guidance=False, use_decision_table=False,
+                    source_excerpts=()):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -199,7 +200,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 runner.config.summary_top_p, runner.config.repetition_penalty)
         request = summary_request(reports, evidence['evidence'] if evidence is not None else None,
                                   decision_status_guidance=decision_status_guidance,
-                                  decision_table=decision_table)
+                                  decision_table=decision_table, source_excerpts=source_excerpts)
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
     return answer, dict(communication=communication, input_layout='selected_context_windows', synthesis_selected_positions=list(selected),

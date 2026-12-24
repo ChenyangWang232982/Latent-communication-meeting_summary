@@ -89,7 +89,8 @@ def decision_table_request(reports):
     )
 
 
-def summary_request(reports, evidence=None, *, decision_status_guidance=False, decision_table=None):
+def summary_request(reports, evidence=None, *, decision_status_guidance=False, decision_table=None,
+                    source_excerpts=()):
     request = (
         NARRATIVE_TASK +
         'The selected source context is authoritative; the local summaries below are unverified notes. '
@@ -119,4 +120,8 @@ def summary_request(reports, evidence=None, *, decision_status_guidance=False, d
             'summaries and source. Return the narrative only. '
             '\nBEGIN DRAFT DECISION TABLE\n' + decision_table + '\nEND DRAFT DECISION TABLE'
         )
+    if source_excerpts:
+        request += ('\nBEGIN CHRONOLOGICAL SOURCE EXCERPTS\n' +
+                    '\n'.join(evidence_line(row) for row in source_excerpts) +
+                    '\nEND CHRONOLOGICAL SOURCE EXCERPTS')
     return request

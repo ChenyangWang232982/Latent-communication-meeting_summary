@@ -9,6 +9,7 @@ from pathlib import Path
 from statistics import mean
 
 from chunk_specialist_workflow.components.generation import run_specialists
+from chunk_specialist_workflow.components.final_evidence import evidence_line
 from chunk_specialist_workflow.components.incremental import render_state
 from experiment_1.components.storage import atomic_json
 from experiment_2.components.generation import DirectSummaryRunner
@@ -24,17 +25,26 @@ from .random_control import read, replay_model_snapshot
 
 NARRATIVE_MODES = ('narrative', 'narrative_evidence', 'narrative_status')
 DECISION_TABLE_MODE = 'narrative_decision_table'
-STATUS_REPLAY_MODES = ('narrative_status', DECISION_TABLE_MODE, 'direct_narrative')
+EXCERPT_MODE = 'narrative_manual_evidence'
+STATUS_REPLAY_MODES = ('narrative_status', DECISION_TABLE_MODE, EXCERPT_MODE, 'direct_narrative')
 
 
 def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evidence_budget=1200,
-           *, status_case=None):
+           *, status_case=None, excerpt_blocks=()):
     source = read(case / 'source.json')
     saved = read(case / 'semantic.specialists.json')
     selection = read(case / 'selection.json')
     transcript = source['transcript']
     prefix, _, protected = prompt_parts(runner.tokenizer, transcript)
     selected = selection['selected_positions']
+    excerpts = []
+    if excerpt_blocks:
+        units = {unit['unit']: unit['source'] for unit in selection['routing_audit']['sentence_coverage']}
+        for block in sorted(set(excerpt_blocks)):
+            text = ' '.join(span['text'] for span in units.get(block, ())).strip()
+            if not text:
+                raise ValueError(f'No source text for evidence block {block}')
+            excerpts.append(dict(block_id=block, text=text))
     windows, reports = saved['windows'], saved['reports']
     if len(prefix) != selection['source_positions'] or selected != saved['synthesis_selected_positions']:
         raise ValueError('Saved source or selection mismatch')
@@ -96,13 +106,18 @@ def replay(runner, case, dest, modes, state_target_tokens=800, batch_size=3, evi
                 transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
                 replay_reports=None if regenerate else reports,
                 incremental=mode == 'incremental',
-                narrative_summary=mode in (*NARRATIVE_MODES, DECISION_TABLE_MODE),
+                narrative_summary=mode in (*NARRATIVE_MODES, DECISION_TABLE_MODE, EXCERPT_MODE),
                 on_generation=live, on_state=save_state, state_target_tokens=state_target_tokens,
                 incremental_batch_size=batch_size,
                 final_evidence_budget=evidence_budget if mode == 'narrative_evidence' else None,
-                decision_status_guidance=mode in ('narrative_status', DECISION_TABLE_MODE),
-                use_decision_table=mode == DECISION_TABLE_MODE)
+                decision_status_guidance=mode in ('narrative_status', DECISION_TABLE_MODE, EXCERPT_MODE),
+                use_decision_table=mode == DECISION_TABLE_MODE,
+                source_excerpts=excerpts if mode == EXCERPT_MODE else ())
             source_prefill_tokens = len(prefix)
+            if mode == EXCERPT_MODE:
+                excerpt_text = '\n'.join(evidence_line(row) for row in excerpts)
+                detail['final_evidence'] = dict(evidence=excerpts, selection='manual_source_blocks',
+                    text_tokens=len(runner.tokenizer.encode(excerpt_text, add_special_tokens=False)))
         (dest / f'{mode}.summary.txt').write_text(answer + '\n', encoding='utf-8')
         atomic_json(dest / f'{mode}.detail.json', detail)
         if 'decision_table' in detail:
@@ -140,6 +155,12 @@ def run(args):
     if not cases:
         raise ValueError('No matching samples after applying --sample-id and --skip-samples')
     cases = cases[:args.num_samples or None]
+    excerpt_blocks = read(args.evidence_blocks) if args.evidence_blocks else {}
+    if EXCERPT_MODE in args.modes:
+        for _, sid in cases:
+            ids = excerpt_blocks.get(str(sid)) if isinstance(excerpt_blocks, dict) else None
+            if not isinstance(ids, list) or not ids or any(type(i) is not int or i < 0 for i in ids):
+                raise ValueError(f'Expected a nonempty list of source block IDs for sample {sid}')
     status_run = args.status_run.resolve() if args.status_run else None
     if status_run is not None:
         status_manifest = read(status_run / 'manifest.json')
@@ -157,7 +178,7 @@ def run(args):
     out = args.output_dir / datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     out.mkdir(parents=True)
     atomic_json(out / 'manifest.json', dict(source_run=str(root), cases=cases, model=identity,
-        modes=args.modes, status_run=str(status_run) if status_run else None,
+        modes=args.modes, status_run=str(status_run) if status_run else None, manual_evidence_blocks=excerpt_blocks,
         incremental_evidence='saved semantic window positions',
         state_target_tokens=args.state_target_tokens, batch_size=args.batch_size,
         evidence_budget=args.evidence_budget, embedding_model=config.embedding_model,
@@ -167,7 +188,8 @@ def run(args):
              'selected original speaker excerpts for the final request. Narrative status adds decision-status '
              'instructions to each specialist and to final synthesis. With --status-run, it reuses saved '
              'narrative_status reports. Narrative decision table verifies individual decisions in a '
-             'separate generation before synthesis using the same evidence. '
+             'separate generation before synthesis using the same evidence. Narrative manual evidence '
+             'adds verbatim source blocks to the narrative_status prompt with the same reports and KV. '
              'Direct narrative uses the full transcript.'))
     print('Output:', out, flush=True)
     completed = []
@@ -178,7 +200,8 @@ def run(args):
             with runner.torch.inference_mode():
                 completed.append(replay(runner, root / dest.name, dest, args.modes,
                                         args.state_target_tokens, args.batch_size, args.evidence_budget,
-                                        status_case=status_run / dest.name if status_run else None))
+                                        status_case=status_run / dest.name if status_run else None,
+                                        excerpt_blocks=excerpt_blocks.get(str(sample_id), ())))
         except Exception as exc:
             atomic_json(dest / 'failure.json', dict(error_type=type(exc).__name__, error=str(exc)))
             print(f'{sample_id}: {exc}', flush=True)
@@ -214,12 +237,13 @@ if __name__ == '__main__':
     parser.add_argument('--source-run', type=Path, required=True)
     parser.add_argument('--status-run', type=Path,
                         help='Reuse saved narrative_status reports from this replay run')
+    parser.add_argument('--evidence-blocks', type=Path, help='JSON map from sample ID to original source block IDs')
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/incremental_replay'))
     parser.add_argument('--sample-id', action='append', help='Repeat to select multiple sample IDs')
     parser.add_argument('--skip-samples', type=int, default=0, help='Skip this many matching records before taking --num-samples')
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
     parser.add_argument('--modes', nargs='+', choices=('original', 'incremental', 'structured',
-                                                     *NARRATIVE_MODES, DECISION_TABLE_MODE, 'direct_narrative'),
+                                                     *NARRATIVE_MODES, DECISION_TABLE_MODE, EXCERPT_MODE, 'direct_narrative'),
                         default=['original', 'incremental'])
     parser.add_argument('--state-target-tokens', type=int, default=800,
                         help='Soft prompt target for the rendered incremental state')
@@ -233,8 +257,10 @@ if __name__ == '__main__':
         parser.error('Sample counts must be non-negative')
     if args.status_run is not None and (
             any(mode not in STATUS_REPLAY_MODES for mode in args.modes)
-            or not any(mode in ('narrative_status', DECISION_TABLE_MODE) for mode in args.modes)):
-        parser.error('--status-run requires narrative_status or narrative_decision_table; direct_narrative is optional')
-    if DECISION_TABLE_MODE in args.modes and args.status_run is None:
-        parser.error('narrative_decision_table requires --status-run')
+            or not any(mode != 'direct_narrative' for mode in args.modes)):
+        parser.error('--status-run requires narrative_status, narrative_decision_table or narrative_manual_evidence')
+    if any(mode in (DECISION_TABLE_MODE, EXCERPT_MODE) for mode in args.modes) and args.status_run is None:
+        parser.error('narrative_decision_table and narrative_manual_evidence require --status-run')
+    if (EXCERPT_MODE in args.modes) != (args.evidence_blocks is not None):
+        parser.error('Use --evidence-blocks with narrative_manual_evidence')
     run(args)
