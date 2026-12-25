@@ -4,19 +4,11 @@
 
 The judge reads saved paired summaries and sends the source transcript, reference and anonymous candidate texts to the configured DeepSeek endpoint. This does not start the summary generator.
 
-Install dependencies and use the repository-root `.env` to configure the client.
+Install dependencies from the repository root and copy [the configuration template](../.env.example). Set `DEEPSEEK_API_KEY` in your local `.env`.
 
 ```bash
 python -m pip install -r llm_judge/requirements.txt
-```
-
-```dotenv
-DEEPSEEK_API_KEY=
-DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_MODEL=deepseek-v4-pro
-DEEPSEEK_THINKING=enabled
-DEEPSEEK_REASONING_EFFORT=high
-DEEPSEEK_MAX_TOKENS=16384
+test -e .env || cp .env.example .env
 ```
 
 Use the same model, prompt and settings throughout a comparison. With the paired directory from [offline evaluation](../meeting_evaluation/README.md), run:
