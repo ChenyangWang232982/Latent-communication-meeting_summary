@@ -1,8 +1,6 @@
 # Meeting summarization CLI
 
-[English](#english) · [中文](#中文)
-
-## English
+[简体中文](README.zh-CN.md)
 
 Provide a UTF-8 transcript with one speaker-labelled turn per line.
 
@@ -28,9 +26,3 @@ Use `--variants chunk_kv chunk_text` to compare both communication paths. `--nar
 | `test_result/receiver_kv/<run>/` | Metrics and optional source audit with `--routing-audit` |
 
 The runner targets dense full-attention Qwen3 models with standard RoPE. Generation stops at EOS or reports a context-cap failure.
-
-## 中文
-
-用上面的命令对一份 UTF-8、带说话人标签的会议原文生成摘要。默认每个角色的预算比例为 0.25，选中的发言块前后各扩一块，窗口重叠为 12.5%。`--vector-routing` 启用全局选择的语义辅助。局部补充从最终选中的证据中查找相关块。
-
-`--variants chunk_kv chunk_text` 同时运行 KV 和文本对照，`--narrative-summary` 启用按时间组织的自然语言摘要，`--no-summary-thinking` 关闭最终汇总的思考。`--routing-audit` 可额外保存原文坐标。正式论文使用的决策状态提示词见[回放指南](../experiment_3/README.md#中文)。

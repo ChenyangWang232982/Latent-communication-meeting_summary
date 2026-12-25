@@ -1,12 +1,10 @@
 # Offline evaluation for meeting summaries
 
-[English](#english) · [中文](#中文)
-
-## English
+[简体中文](README.zh-CN.md)
 
 Match saved summaries by meeting ID, transcript and reference. Each metric scores the same prepared pairs. The replay manifest must be available alongside the saved generations.
 
-### Prepare and score the thesis pair
+## Prepare and score the thesis pair
 
 Set `RUN_DIR` to a timestamped [Narrative replay](../experiment_3/README.md) directory. Use a fresh `EVAL_DIR` for each set of pairs.
 
@@ -27,7 +25,7 @@ Install BERTScore with `python -m pip install -r experiment_1/requirements-quali
 
 For the earlier saved AMI workflow and single-agent runs, use `prepare-experiments --workflow-run "$WORKFLOW_RUN" --direct-run "$DIRECT_RUN" --output-dir "$EVAL_DIR"`.
 
-### AlignScore
+## AlignScore
 
 The Linux GPU setup below installs the official implementation in a separate environment. The scoring command uses RoBERTa-large and sentence-pair alignment mode.
 
@@ -51,7 +49,7 @@ conda run --no-capture-output -n meeting-alignscore python -m meeting_evaluation
   --alignscore-model roberta-large --alignscore-checkpoint models/alignscore/AlignScore-large.ckpt
 ```
 
-### QAEval
+## QAEval
 
 QAEval uses an isolated Python 3.8 environment and its original pretrained models. The following recipe is for Linux x86-64 on CPU.
 
@@ -116,9 +114,3 @@ python -m meeting_evaluation.quality report --eval-dir "$EVAL_DIR"
 ```
 
 The report provides `summary.txt`, `summary.json` and `per_sample.csv`. Individual metrics remain available as JSON. Failed or missing outputs are disclosed in the paired input. Automatic scores estimate distinct aspects of summary quality.
-
-## 中文
-
-先从[论文回放](../experiment_3/README.md#中文)取得两组摘要，用上面的命令按会议 ID、原文和参考摘要创建配对数据。每个评分步骤独立执行，使用同一份配对。ROUGE 和 BERTScore 衡量与人工参考的相似度，AlignScore 估计与原文的一致性，QAEval 检查参考摘要生成的问题在候选摘要中是否可回答。
-
-BERTScore 使用 Longformer-base-4096 第 12 层。AlignScore 和 QAEval 使用上面各自的独立环境与官方权重。最终均值见 `summary.txt`，逐样本分数在 `per_sample.csv`，各项评分的原始结果分开保存。失败和缺失样本列在配对记录中。
