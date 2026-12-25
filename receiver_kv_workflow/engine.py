@@ -134,7 +134,7 @@ class ReceiverKVRunner:
             if on_state is not None:
                 on_state({"stage": stage, "message": message, **fields})
 
-        emit("queued", "Preparing transcript", reviewStatus="skipped")
+        emit("queued", "Preparing transcript")
         prefix, suffix, protected = prompt_parts(self.tokenizer, transcript)
         query_text = dict(ROLE_QUERIES)
         queries = {role: self.tokenizer.encode(query, add_special_tokens=False) for role, query in query_text.items()}
@@ -266,7 +266,7 @@ class ReceiverKVRunner:
                         receiver_prompt_tokens=final_stage['prompt_tokens'], receiver_output_tokens=final_stage['output_tokens']))
                 if on_variant is not None:
                     on_variant(name, 'end')
-        emit("completed", "Summary complete", reviewStatus="skipped")
+        emit("completed", "Summary complete")
         audit = None
         if routing_audit:
             from .routing_audit import build_audit

@@ -26,4 +26,4 @@ python -m receiver_kv_workflow.run \
 3. 用[离线评分入口](meeting_evaluation/README.zh-CN.md)补算 ROUGE、BERTScore 和 AlignScore。
 4. 用 [LLM 盲评入口](llm_judge/README.zh-CN.md)比较关键决策与行动覆盖率，以及最终决策状态正确率。
 
-历史实验仍可复现，包括 [KV 与文本传递](experiment_1/README.zh-CN.md)、[全文单 Agent](experiment_2/README.zh-CN.md)和[语义补充与等量随机对照](experiment_3/AMI100.zh-CN.md)。需要连接其他应用时，可使用 [WebSocket 服务](meeting_stream/README.zh-CN.md)。
+历史实验仍可复现，包括 [KV 与文本传递](experiment_1/README.zh-CN.md)、[全文单 Agent](experiment_2/README.zh-CN.md)和[语义补充与等量随机对照](experiment_3/AMI100.zh-CN.md)。

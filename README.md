@@ -32,4 +32,4 @@ Use a UTF-8 transcript with speaker labels such as `Alice: We agreed to ship on 
 
 The final thesis comparison uses `narrative_status` and `direct_narrative`. The replay inherits the recorded source selection, semantic windows and model settings. The standalone CLI starts from a transcript and performs selection itself.
 
-Earlier AMI experiments compare [KV and text handoffs](experiment_1/README.md), a [full-transcript baseline](experiment_2/README.md), and [semantic and length-matched random supplementation](experiment_3/AMI100.md). The [WebSocket service](meeting_stream/README.md) provides an optional streaming interface.
+Earlier AMI experiments compare [KV and text handoffs](experiment_1/README.md), a [full-transcript baseline](experiment_2/README.md), and [semantic and length-matched random supplementation](experiment_3/AMI100.md).
