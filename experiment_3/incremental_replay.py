@@ -1,7 +1,6 @@
 """Compare saved V3 selections using the thesis narrative summaries."""
 import argparse
 import gc
-import json
 import time
 from dataclasses import replace
 from datetime import datetime
@@ -21,11 +20,10 @@ from .random_control import read, replay_model_snapshot
 
 
 STATUS_MODE = 'narrative_status'
-TOPIC_MODE = 'narrative_topics'
 DIRECT_MODE = 'direct_narrative'
 
 
-def replay(runner, case, dest, modes, *, status_case=None, topic_threshold=0.65):
+def replay(runner, case, dest, modes):
     source = read(case / 'source.json')
     saved = read(case / 'semantic.specialists.json')
     selection = read(case / 'selection.json')
@@ -39,14 +37,6 @@ def replay(runner, case, dest, modes, *, status_case=None, topic_threshold=0.65)
     if [r['window'] for r in reports] != list(range(len(windows))) or any(
             not set(window['positions']).issubset(retained) for window in windows):
         raise ValueError('Saved report/window mapping or selection mismatch')
-    if status_case is not None:
-        status = read(status_case / 'narrative_status.detail.json')
-        reports = status['reports']
-        if (status['synthesis_selected_positions'] != selected or status['windows'] != windows
-                or [r['window'] for r in reports] != list(range(len(windows)))):
-            raise ValueError('Saved narrative_status reports do not match the source selection and windows')
-        previous = (status_case / 'narrative_status.summary.txt').read_text(encoding='utf-8')
-        (dest / 'narrative_status.previous.summary.txt').write_text(previous, encoding='utf-8')
     results = {}
     cache, prefill_seconds = None, 0.0
     # Direct generation runs before allocating the shared source cache.
@@ -75,21 +65,12 @@ def replay(runner, case, dest, modes, *, status_case=None, topic_threshold=0.65)
                 cache = forward_tokens(runner.model, runner._tensor(prefix), None, 0, logits_to_keep=1).past_key_values
                 runner._sync()
                 prefill_seconds = time.perf_counter() - start
-            if mode == TOPIC_MODE and runner.semantic_router is None:
-                from vector.routing import SemanticRouter
-                runner.progress('loading embedding model for synthesis')
-                runner.semantic_router = SemanticRouter(runner.config.embedding_model, str(runner.device))
             answer, detail = run_specialists(runner, transcript, prefix, protected, selected, cache, [],
                 transcript_tokens=saved['transcript_tokens'], semantic_context=True, windows=windows,
-                replay_reports=reports if status_case is not None else None,
-                narrative_summary=True, decision_status_guidance=True, on_generation=live,
-                topic_threshold=topic_threshold if mode == TOPIC_MODE else None)
+                narrative_summary=True, decision_status_guidance=True, on_generation=live)
             source_prefill_tokens = len(prefix)
         (dest / f'{mode}.summary.txt').write_text(answer + '\n', encoding='utf-8')
         atomic_json(dest / f'{mode}.detail.json', detail)
-        grouping = detail.get('topic_grouping', {})
-        if grouping:
-            atomic_json(dest / f'{mode}.groups.json', grouping)
         stages = list(detail['stages'].values())
         stage_prefill_seconds = prefill_seconds if source_prefill_tokens else 0
         stats = dict(stages=len(stages), shared_prefill_seconds=stage_prefill_seconds,
@@ -99,9 +80,6 @@ def replay(runner, case, dest, modes, *, status_case=None, topic_threshold=0.65)
             final_answer_tokens=len(runner.tokenizer.encode(answer, add_special_tokens=False)),
             replay_seconds=detail['pipeline_seconds'],
             total_input_tokens=source_prefill_tokens + sum(s['prompt_tokens'] for s in stages),
-            embedding_input_tokens=grouping.get('embedding_input_tokens', 0),
-            grouping_seconds=grouping.get('seconds', 0.0), topic_groups=grouping.get('groups', 0),
-            cross_window_groups=grouping.get('cross_window_groups', 0),
             seconds_with_prefill=detail['pipeline_seconds'] + stage_prefill_seconds)
         if source.get('reference'):
             stats.update(reference_metrics(answer, source['reference']))
@@ -119,27 +97,17 @@ def run(args):
     if not cases:
         raise ValueError('No matching samples after applying --sample-id and --skip-samples')
     cases = cases[:args.num_samples or None]
-    status_run = args.status_run.resolve() if args.status_run else None
-    if status_run is not None:
-        status_manifest = read(status_run / 'manifest.json')
-        status_cases = {(index, str(sid)) for index, sid in status_manifest['cases']}
-        if (Path(status_manifest['source_run']).resolve() != root
-                or 'narrative_status' not in status_manifest['modes']
-                or any((index, str(sid)) not in status_cases for index, sid in cases)):
-            raise ValueError('--status-run must contain narrative_status for the requested source and samples')
     runtime = read(root / 'runtime.json') if (root / 'runtime.json').exists() else {}
     config = ReceiverKVConfig(**manifest['config'])
     model, identity = replay_model_snapshot(config.model, runtime.get('model_revision'))
-    config = replace(config, model=model, device=args.device, vector_routing=False,
-                     embedding_model=args.embedding_model)
+    config = replace(config, model=model, device=args.device, vector_routing=False)
     runner = DirectSummaryRunner(config, progress=lambda s: print(s, flush=True))
     out = args.output_dir / datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     out.mkdir(parents=True)
     atomic_json(out / 'manifest.json', dict(source_run=str(root), cases=cases, model=identity,
-        modes=args.modes, status_run=str(status_run) if status_run else None,
-        embedding_model=config.embedding_model, topic_threshold=args.topic_threshold,
-        note='Window and topic workflows reuse saved source selection and semantic windows. '
-             'With --status-run they reuse specialist reports. Direct narrative uses the full transcript.'))
+        modes=args.modes,
+        note='Window summarization reuses saved source selection and semantic windows. '
+             'Direct narrative uses the full transcript.'))
     print('Output:', out, flush=True)
     completed = []
     for index, sample_id in cases:
@@ -147,9 +115,7 @@ def run(args):
         dest.mkdir()
         try:
             with runner.torch.inference_mode():
-                completed.append(replay(runner, root / dest.name, dest, args.modes,
-                                        topic_threshold=args.topic_threshold,
-                                        status_case=status_run / dest.name if status_run else None))
+                completed.append(replay(runner, root / dest.name, dest, args.modes))
         except Exception as exc:
             atomic_json(dest / 'failure.json', dict(error_type=type(exc).__name__, error=str(exc)))
             print(f'{sample_id}: {exc}', flush=True)
@@ -163,12 +129,7 @@ def run(args):
              'single prompt. Saved selection cost is excluded. ROUGE measures reference similarity.']
     if completed:
         keys = ['stages', 'prompt_tokens', 'output_tokens', 'kv_position_events',
-                'final_answer_tokens', 'replay_seconds', 'total_input_tokens', 'seconds_with_prefill',
-                'embedding_input_tokens']
-        if TOPIC_MODE in args.modes:
-            lines.append('Topic replay reuses saved reports and selected KV. Grouping time is included, '
-                         'embedding model loading is excluded.')
-            keys.extend(['grouping_seconds', 'topic_groups', 'cross_window_groups'])
+                'final_answer_tokens', 'replay_seconds', 'total_input_tokens', 'seconds_with_prefill']
         if all('rouge_l_f1' in pair[args.modes[0]] for pair in completed):
             keys.extend(['rouge_1_f1', 'rouge_2_f1', 'rouge_l_f1'])
         lines.append('mode | ' + ' | '.join(keys))
@@ -184,25 +145,14 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-run', type=Path, required=True)
-    parser.add_argument('--status-run', type=Path,
-                        help='Reuse saved narrative_status reports from this replay run')
     parser.add_argument('--output-dir', type=Path, default=Path('test_result/incremental_replay'))
     parser.add_argument('--sample-id', action='append', help='Repeat to select multiple sample IDs')
     parser.add_argument('--skip-samples', type=int, default=0, help='Skip this many matching records before taking --num-samples')
     parser.add_argument('--num-samples', type=int, default=1, help='0 means all')
-    parser.add_argument('--modes', nargs='+', choices=(STATUS_MODE, TOPIC_MODE, DIRECT_MODE),
+    parser.add_argument('--modes', nargs='+', choices=(STATUS_MODE, DIRECT_MODE),
                         default=[STATUS_MODE])
-    parser.add_argument('--topic-threshold', type=float, default=0.65,
-                        help='Minimum pairwise cosine similarity for narrative_topics (default 0.65)')
-    parser.add_argument('--embedding-model', default='Qwen/Qwen3-Embedding-0.6B')
     parser.add_argument('--device', default='cuda')
     args = parser.parse_args()
     if args.skip_samples < 0 or args.num_samples < 0:
         parser.error('Sample counts must be non-negative')
-    if not 0 <= args.topic_threshold <= 1:
-        parser.error('--topic-threshold must be in [0, 1]')
-    if TOPIC_MODE in args.modes and args.status_run is None:
-        parser.error('narrative_topics requires --status-run')
-    if args.status_run is not None and not any(mode != DIRECT_MODE for mode in args.modes):
-        parser.error('--status-run requires a workflow synthesis mode')
     run(args)

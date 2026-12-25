@@ -62,21 +62,13 @@ def local_reports_context(reports):
     )
 
 
-def summary_request(reports, *, decision_status_guidance=False, grouped_text=None):
+def summary_request(reports, *, decision_status_guidance=False):
     grounding = 'The selected source context is authoritative; the local summaries below are unverified notes. '
-    if grouped_text is None:
-        ordering = 'They are ordered by primary window. '
-        context = local_reports_context(reports)
-    else:
-        ordering = ('Sentences are grouped by approximate topic, ordered by primary window within each '
-                    'group. Group membership implies neither agreement nor a common decision. '
-                    'Check related options across groups. ')
-        context = '\nBEGIN GROUPED LOCAL SUMMARIES\n' + grouped_text + '\nEND GROUPED LOCAL SUMMARIES'
     request = (
-        NARRATIVE_TASK + grounding + ordering +
+        NARRATIVE_TASK + grounding + 'They are ordered by primary window. ' +
         'Supplementary blocks may come from earlier or later '
         'points, so use actual source order to resolve revisions. ' + NARRATIVE_OUTPUT +
-        context
+        local_reports_context(reports)
     )
     if decision_status_guidance:
         request += FINAL_DECISION_STATUS.format(evidence='the selected source')

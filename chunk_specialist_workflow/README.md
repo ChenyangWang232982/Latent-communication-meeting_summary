@@ -1,40 +1,20 @@
-# Semantic-supplemented window specialists
+# Window specialists and final synthesis
 
-This package contains shared chronological windowing, stage generation and
-thinking extraction. It is used by production and experiment controls.
+[English](#english) · [中文](#中文)
 
-Production flow:
+## English
 
-```text
-transcript -> one full source prefill -> attention/optional vector selection
- -> chronological selected-context windows -> V3 distant evidence supplementation
- -> independent specialists -> ordered text reports
- -> final synthesis with global selected context and reports
-```
+1. The source runner prefills the transcript and selects source positions in whole speaker blocks.
+2. The window builder targets one window per 1,024 transcript tokens, rounded to the nearest integer with a minimum of one. It preserves speaker blocks and defaults to 12.5% overlap.
+3. Semantic supplementation selects up to two related distant blocks from the global selection for each local specialist.
+4. Specialists produce natural-language reports. Final synthesis receives the reports in chronological window order and the full selected source KV.
 
-Window count: max(1, floor(raw_transcript_tokens/1024 + .5)). Complete consecutive
-speaker blocks are balanced across windows, with .25 backward overlap by default.
-Whole turns remain intact. Window count cannot exceed available blocks.
+In the experimental text control, each agent receives the text at the same selected positions. The KV handoff preserves source prefill context and original positions. Use [Experiment 1](../experiment_1/README.md) to compare the two workflows.
 
-SemanticSummaryRunner prepares augmented windows using vector/supplement.py:
-up to two related already-selected distant blocks per window, excluding adjacent
-blocks within radius 1. Original positions and order are preserved. Instructions
-identify primary and supplementary block IDs. Similarity and recency alone do not
-establish agreement or a revised decision. Dropped global evidence is not restored.
+`generation.py` handles local and final decoding. `windows.py` builds windows. `narrative.py` contains the narrative and decision-status prompts used by the [thesis replay](../experiment_3/README.md).
 
-Each local stage receives only its augmented window. Final synthesis receives
-all global selected evidence and ordered local reports. Local stages do not think;
-final thinking is enabled by default. No separate review agent is used.
+## 中文
 
-KV and text modes use the same evidence coordinates and stage settings. The KV
-path retains full-source contextual and positional history; re-encoded text does
-not. This is a workflow comparison rather than a pure representation intervention.
-The full immutable source cache stays resident; lower peak memory is not promised.
+系统先对全文做 prefill，并按完整发言块选取证据。窗口目标数为原文 token 数除以 1,024 后四舍五入，至少一个窗口，默认重叠比例为 12.5%。语义补充从全局已选证据中为每个窗口加入最多两个远端相关块。各窗口生成自然语言报告，最终按窗口顺序结合全部已选 KV 汇总。
 
-Production entry: python -m receiver_kv_workflow.run. Details and output formats:
-[receiver workflow](../receiver_kv_workflow/README.md).
-Unaugmented windows remain an explicit experimental control only.
-
-```bash
-python -m unittest discover -s chunk_specialist_workflow/tests
-```
+[实验 1](../experiment_1/README.md#中文)的文本对照在相同位置使用选中原文。KV 路径保留全文预填充形成的上下文和原始位置。[论文回放](../experiment_3/README.md#中文)使用 `narrative.py` 中的叙事和决策状态提示词。

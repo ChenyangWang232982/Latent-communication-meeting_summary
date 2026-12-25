@@ -1,87 +1,59 @@
-# Meeting Evaluation
+# Offline evaluation for meeting summaries
 
-This package evaluates the receiver-conditioned KV workflow on speaker-labelled
-meeting benchmarks. Reports contain metrics only; they do not copy source
-transcripts or generated summaries.
+[English](#english) · [中文](#中文)
 
-```text
-MeetingBank JSONL -> full-source KV prefill -> shared global evidence selection
-                 -> independent selected-context window specialists -> synthesis -> metrics
-```
+## English
 
-Prepare benchmark JSONL files with `data_preprocess/README.md` first.
+Match saved summaries by meeting ID, transcript and reference. Each metric scores the same prepared pairs. The replay manifest must be available alongside the saved generations.
 
-`--variants chunk_kv` or `--variants chunk_text` also works for a single-method
-quality or communication report. Reports include only the methods actually run;
-both methods remain the default for comparison.
+### Prepare and score the thesis pair
 
-Run the evaluation:
+Set `RUN_DIR` to a timestamped [Narrative replay](../experiment_3/README.md) directory. Use a fresh `EVAL_DIR` for each set of pairs.
 
 ```bash
-python -m meeting_evaluation.test \
-  --benchmark meetingbank \
-  --input input/meetingbank_speaker_test.jsonl \
-  --output-dir test_result \
-  --num-samples 25 \
-  --model Qwen/Qwen3-4B \
-  --receiver-kv-role-budget-ratio 0.25 \
-  --receiver-kv-span-tokens 32 \
-  --receiver-kv-query-batch-tokens 8 \
-  --device cuda
-```
-
-The report compares two workflows under the same source selection, local windows,
-stage instructions and decoding defaults. The independent local reports may differ:
-
-| Variant | Receiver input |
-|---|---|
-| `chunk_kv` | Current selected window KV; final all selected KV + ordered reports |
-| `chunk_text` | Same selected window as verbatim text; final all selected text + ordered reports |
-
-Reports are written to `test_result/YYYYMMDD_HHMM/meetingbank_receiver_kv.txt`
-and `.json`. They include ROUGE-L, a lexical source-support proxy, cache and
-runtime measurements, and logical model-token events. KV positions, KV bytes,
-and token counts are intentionally reported separately.
-
-Run the available benchmark command:
-
-```bash
-python -m meeting_evaluation.run_all --num-samples 25
-```
-
-## 离线质量评估：ROUGE、BERTScore、QAEval、AlignScore
-
-`meeting_evaluation.quality` 读取已经生成的摘要，以相同会议 ID、原文与参考摘要构建配对数据。每项指标可独立执行，结果自动写入同一评估目录。新评分无需加载 Qwen 或重新生成摘要。
-
-### 1. 准备现有 pilot 结果并计算 ROUGE、BERTScore
-
-下面以 AMI sample ID 6 已保存的两个 narrative replay 为例。若之后重新运行，修改两个 timestamp 路径即可。
-
-```bash
-cd /root/autodl-tmp/Latent-communication-meeting_summary
-
-EVAL_DIR=test_result/quality_ami6_narrative
-
+EVAL_DIR=test_result/quality_ami_narrative
 python -m meeting_evaluation.quality prepare-replay \
-  --run narrative_knowledge_final test_result/incremental_replay/20261224_015823_890798 \
-  --run direct_narrative test_result/incremental_replay/20261224_010315_565940 \
+  --run narrative_status "$RUN_DIR" \
+  --run direct_narrative "$RUN_DIR" \
   --output-dir "$EVAL_DIR"
 
 python -m meeting_evaluation.quality score --eval-dir "$EVAL_DIR" --metric rouge
-python -m meeting_evaluation.quality score --eval-dir "$EVAL_DIR" --metric bertscore --device cuda
+python -m meeting_evaluation.quality score --eval-dir "$EVAL_DIR" \
+  --metric bertscore --device cuda \
+  --bertscore-model allenai/longformer-base-4096 --bertscore-layers 12
 ```
 
-若评估已完成的 100 个 AMI 原始实验，使用 `prepare-experiments` 指定 experiment_3 和 experiment_2 的生成目录。
+Install BERTScore with `python -m pip install -r experiment_1/requirements-quality.txt`. ROUGE and BERTScore use the human reference. AlignScore uses the source transcript. QAEval measures how well the generated summary answers questions derived from the reference.
+
+For the earlier saved AMI workflow and single-agent runs, use `prepare-experiments --workflow-run "$WORKFLOW_RUN" --direct-run "$DIRECT_RUN" --output-dir "$EVAL_DIR"`.
+
+### AlignScore
+
+The Linux GPU setup below installs the official implementation in a separate environment. The scoring command uses RoBERTa-large and sentence-pair alignment mode.
 
 ```bash
-python -m meeting_evaluation.quality prepare-experiments \
-  --workflow-run "$WORKFLOW_RUN" --direct-run "$DIRECT_RUN" \
-  --output-dir test_result/quality_ami100
+conda create -n meeting-alignscore python=3.10 pip -y
+conda run -n meeting-alignscore python -m pip install 'setuptools==69.5.1'
+conda run -n meeting-alignscore python -m pip install 'torch==1.13.1+cu117' --extra-index-url https://download.pytorch.org/whl/cu117
+conda run -n meeting-alignscore python -m pip install \
+  'numpy==1.24.4' 'transformers==4.30.2' 'datasets==2.14.7' 'pyarrow==14.0.2' \
+  'pytorch-lightning==1.9.5' 'torchmetrics==0.11.4' 'spacy==3.7.5' 'nltk==3.8.1' \
+  'alignscore @ git+https://github.com/yuh-zha/AlignScore.git@a0936d5afee642a46b22f6c02a163478447aa493'
+conda run -n meeting-alignscore python -m spacy download en_core_web_sm
+conda run -n meeting-alignscore python -m nltk.downloader punkt
+
+mkdir -p models/alignscore
+curl -fL --retry 3 -o models/alignscore/AlignScore-large.ckpt \
+  https://huggingface.co/yzha/AlignScore/resolve/main/AlignScore-large.ckpt
+
+conda run --no-capture-output -n meeting-alignscore python -m meeting_evaluation.quality score \
+  --eval-dir "$EVAL_DIR" --metric alignscore --device cuda:0 \
+  --alignscore-model roberta-large --alignscore-checkpoint models/alignscore/AlignScore-large.ckpt
 ```
 
-### 2. QAEval 官方实现
+### QAEval
 
-官方 QAEval 0.1.0 使用 PyTorch 1.6、AllenNLP 1.1、spaCy 2.2 和 Transformers 3.0。为适配这些依赖，使用独立 Python 3.8 环境及 CPU 评分，避免改变 Qwen 的运行环境。以下为 Linux x86_64 的安装指令，首次安装时需验证具体服务器环境的兼容性。
+QAEval uses an isolated Python 3.8 environment and its original pretrained models. The following recipe is for Linux x86-64 on CPU.
 
 ```bash
 conda create -n meeting-qaeval python=3.8 pip -y
@@ -97,7 +69,7 @@ conda run -n meeting-qaeval python -m pip install qaeval==0.1.0
 conda run -n meeting-qaeval python -m pip install --no-deps --no-build-isolation https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-2.2.5/en_core_web_sm-2.2.5.tar.gz
 conda run -n meeting-qaeval python -c "import qaeval, spacy; print(spacy.__version__); print(spacy.load('en_core_web_sm')('A meeting example.'))"
 
-# 官方 QG 和 QA 模型，共约 2.75 GB。路径与官方 SacreROUGE 下载器一致。
+# Download the official QG and QA weights.
 mkdir -p models/qaeval/generation models/qaeval/answering
 curl -fL --retry 3 -o models/qaeval/generation/model.tar.gz \
   https://cogcomp.seas.upenn.edu/models/qaeval-experiments/model.tar.gz
@@ -121,7 +93,7 @@ conda run --no-capture-output -n meeting-qaeval python -m meeting_evaluation.qua
   --eval-dir "$EVAL_DIR" --metric qaeval --device cpu
 ```
 
-若 spaCy 已经安装成功，但 QAEval 安装因 `transformers==3.0.2` 要求的 `tokenizers==0.8.1.rc1` 无法从 PyPI 获取而失败，可使用同一发行系列的稳定版 `tokenizers==0.8.1`，其余核心模型软件版本仍沿用官方配置。该兼容方案与原始软件环境有版本差异，需通过实际评分验证，并在报告中记录。
+If the published Transformers pin cannot resolve its pre-release Tokenizers dependency, install the following from the same release series after the base environment and spaCy are available. Record this dependency substitution in experimental reports.
 
 ```bash
 conda run -n meeting-qaeval python -m pip install \
@@ -137,39 +109,16 @@ conda run -n meeting-qaeval python -m pip install --no-deps \
 conda run -n meeting-qaeval python -c "import torch, tokenizers, transformers, qaeval, spacy; print(torch.__version__, tokenizers.__version__, transformers.__version__, spacy.__version__); print(spacy.load('en_core_web_sm')('A meeting example.'))"
 ```
 
-评分使用官方预训练模型与 noun phrase answer selection。每个会议的候选摘要共享同一个参考摘要，在同一次 `score_batch` 内计算；每个问题、参考答案、模型回答随 `qaeval.json` 保存供核对。报告官方 EM/F1（0–1）。参考：[QAEval 官方实现](https://github.com/danieldeutsch/qaeval)、[官方模型下载器](https://github.com/danieldeutsch/sacrerouge/blob/master/sacrerouge/metrics/qaeval.py)。
-
-### 3. AlignScore 官方实现
-
-使用官方 `roberta-large` checkpoint、`nli_sp` 评分模式（按源文块和摘要句计算）。官方包要求 PyTorch 1.x，也在独立环境中安装。以下 PyTorch 1.13.1 CUDA 11.7 对应的安装路径供当前 Linux GPU 服务器使用。
-
-```bash
-conda create -n meeting-alignscore python=3.10 pip -y
-conda run -n meeting-alignscore python -m pip install 'setuptools==69.5.1'
-conda run -n meeting-alignscore python -m pip install 'torch==1.13.1+cu117' --extra-index-url https://download.pytorch.org/whl/cu117
-conda run -n meeting-alignscore python -m pip install \
-  'numpy==1.24.4' 'transformers==4.30.2' 'datasets==2.14.7' 'pyarrow==14.0.2' \
-  'pytorch-lightning==1.9.5' 'torchmetrics==0.11.4' 'spacy==3.7.5' 'nltk==3.8.1' \
-  'alignscore @ git+https://github.com/yuh-zha/AlignScore.git@a0936d5afee642a46b22f6c02a163478447aa493'
-conda run -n meeting-alignscore python -m spacy download en_core_web_sm
-conda run -n meeting-alignscore python -m nltk.downloader punkt
-
-mkdir -p models/alignscore
-curl -fL --retry 3 -o models/alignscore/AlignScore-large.ckpt \
-  https://huggingface.co/yzha/AlignScore/resolve/main/AlignScore-large.ckpt
-
-conda run --no-capture-output -n meeting-alignscore python -m meeting_evaluation.quality score \
-  --eval-dir "$EVAL_DIR" --metric alignscore --device cuda:0 \
-  --alignscore-model roberta-large --alignscore-checkpoint models/alignscore/AlignScore-large.ckpt
-```
-
-完整原文作为 context，最终摘要作为 claim，交给官方模型进行分块评分。官方实现的编码器可能截断单个过长的块-句输入；因此 AlignScore 仍是事实一致性的估计。参考：[AlignScore 官方实现](https://github.com/yuh-zha/AlignScore)。
-
-### 4. 查看四项指标
+Rerun the QAEval scoring command after the installation check succeeds. Review generated questions and answers in `qaeval.json`.
 
 ```bash
 python -m meeting_evaluation.quality report --eval-dir "$EVAL_DIR"
-cat "$EVAL_DIR/summary.txt"
 ```
 
-评估目录含 `pairs.json`、四个各自的评分 JSON、`summary.json`、`summary.txt` 和 `per_sample.csv`。所有指标使用同一批配对记录；若某项尚未完成，报告会显示待计算的指标。四项质量指标独立汇报，无加权总分。已有的实验 1–4 结果保持其历史评估口径。
+The report provides `summary.txt`, `summary.json` and `per_sample.csv`. Individual metrics remain available as JSON. Failed or missing outputs are disclosed in the paired input. Automatic scores estimate distinct aspects of summary quality.
+
+## 中文
+
+先从[论文回放](../experiment_3/README.md#中文)取得两组摘要，用上面的命令按会议 ID、原文和参考摘要创建配对数据。每个评分步骤独立执行，使用同一份配对。ROUGE 和 BERTScore 衡量与人工参考的相似度，AlignScore 估计与原文的一致性，QAEval 检查参考摘要生成的问题在候选摘要中是否可回答。
+
+BERTScore 使用 Longformer-base-4096 第 12 层。AlignScore 和 QAEval 使用上面各自的独立环境与官方权重。最终均值见 `summary.txt`，逐样本分数在 `per_sample.csv`，各项评分的原始结果分开保存。失败和缺失样本列在配对记录中。

@@ -7,7 +7,6 @@ from receiver_kv_workflow.cache import generate, select_cache, size_bytes
 from .windows import selected_windows, target_parts
 from .thinking import split_thinking
 from .narrative import LOCAL_DECISION_STATUS, LOCAL_REQUEST, summary_request
-from .topics import group_reports
 
 
 def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
@@ -27,8 +26,8 @@ def suffix(tokenizer, transcript, prefix, request, *, enable_thinking=False):
 
 def run_specialists(runner, transcript, prefix, protected, selected, source, blocks, *, on_generation=None,
                     on_progress=None, communication='kv', transcript_tokens=None, windows=None,
-                    semantic_context=False, replay_reports=None, narrative_summary=None,
-                    decision_status_guidance=False, topic_threshold=None):
+                    semantic_context=False, narrative_summary=None,
+                    decision_status_guidance=False):
     started = time.perf_counter()
     if transcript_tokens is None:
         transcript_tokens = len(runner.tokenizer.encode(transcript, add_special_tokens=False))
@@ -85,7 +84,7 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
             raise RuntimeError(f'{stage}: model context exhausted before EOS')
         return answer
 
-    for index, window in enumerate(windows if replay_reports is None else []):
+    for index, window in enumerate(windows):
         stage = f'chunk_specialist_{index:03d}'
         if communication == 'text':
             stage = 'text_' + stage
@@ -125,8 +124,6 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                           supplement_block_ids=window['supplement_block_ids'])
         reports.append(report)
         runner.progress(f'Specialists complete: {index+1}/{len(windows)}')
-    if replay_reports is not None:
-        reports = list(sorted(replay_reports, key=lambda report: report['window']))
     local_reports_text = json.dumps(reports, ensure_ascii=False)
     request = (SUMMARY_REQUEST +
         '\nThe selected source context is authoritative. The following local reports are unverified notes, '
@@ -152,15 +149,8 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         request += ('\nReports are ordered by their primary windows, but supplementary evidence can come '
                     'from earlier or later source blocks. Use source order, not report order alone, '
                     'when interpreting revisions. Block IDs are provenance hints, not verified citations.')
-    grouping = None
     if narrative:
-        if topic_threshold is not None:
-            grouping = group_reports(runner.semantic_router, reports, topic_threshold)
-            local_reports_text = json.dumps(grouping['payload'], ensure_ascii=False)
-            runner.progress(f"Grouped {grouping['sentences']} sentences into {grouping['groups']} topics "
-                            f"({grouping['cross_window_groups']} across windows)")
-        request = summary_request(reports, grouped_text=local_reports_text if grouping else None,
-                                  decision_status_guidance=decision_status_guidance)
+        request = summary_request(reports, decision_status_guidance=decision_status_guidance)
     answer = decode('chunk_summary' if communication == 'kv' else 'text_chunk_summary', request, selected, runner.config.summary_seed,
                     runner.config.summary_temperature, runner.config.summary_top_p, runner.config.repetition_penalty)
     return answer, dict(communication=communication, input_layout='selected_context_windows',
@@ -168,5 +158,4 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
         transcript_tokens=transcript_tokens, target_specialist_parts=parts, actual_specialist_windows=len(windows),
         reports=reports, windows=windows, stages=stages, thinking_outputs=thinking_outputs,
         pipeline_seconds=time.perf_counter()-started,
-        text_payload_bytes=len(local_reports_text.encode('utf-8')),
-        **({'topic_grouping': grouping} if grouping else {}))
+        text_payload_bytes=len(local_reports_text.encode('utf-8')))

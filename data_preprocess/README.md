@@ -1,11 +1,15 @@
 # AMI data preparation
 
+[English](#english) · [中文](#中文)
+
+## English
+
 The preprocessor exports speaker-labelled AMI meetings from the QMSum Product
 collection. Each output row represents one distinct meeting and uses its first
 general-summary reference. By default, the script keeps all transcript lengths
 and samples at most 100 eligible meetings without replacement using seed 7.
 
-## Run
+### Run
 
 From the repository root, clone QMSum if it is not already available locally.
 
@@ -30,7 +34,7 @@ JSONL fields include `id`, `transcript`, `summary`, `question`, and
 configuration, token counts, and exclusions. Counting uses the Qwen3-8B
 tokenizer on the entire normalized transcript.
 
-See the [Experiment 1 AMI command](../experiment_1/README.md#run--运行)
+See the [Experiment 1 AMI command](../experiment_1/README.md#english)
 for running the first three paired samples after preprocessing.
 
 ## 中文
