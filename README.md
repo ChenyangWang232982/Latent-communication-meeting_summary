@@ -6,10 +6,9 @@ This workflow summarizes long, speaker-labelled meeting transcripts. It selects 
 
 ## Quick start
 
-Run from the repository root in an environment with PyTorch and Transformers. Create the project environment with `conda env create -f requirements.yml` if needed.
+Run these commands from the repository root.
 
 ```bash
-conda activate latent-agents
 python -m pip install -r requirements.txt
 python -m vector.download
 

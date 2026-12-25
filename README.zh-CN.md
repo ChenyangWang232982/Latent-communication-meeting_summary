@@ -9,7 +9,6 @@
 在项目根目录执行下方的 Bash 命令。输入为 UTF-8 文本，每行以 `Alice:` 等说话人标签开头。模型输出最终摘要及逐阶段记录。参数和文件说明见 [CLI 指南](receiver_kv_workflow/README.zh-CN.md)。
 
 ```bash
-conda activate latent-agents
 python -m pip install -r requirements.txt
 python -m vector.download
 
