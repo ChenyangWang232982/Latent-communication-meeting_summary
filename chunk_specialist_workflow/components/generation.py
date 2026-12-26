@@ -115,6 +115,9 @@ def run_specialists(runner, transcript, prefix, protected, selected, source, blo
                 'the evidence supports that change. Do not treat an earlier primary window as the latest '
                 'source position when it includes later supplementary evidence. '
                 'Report consequential revisions with their source order when clear.')
+            if communication == 'text':
+                request = request.replace('The supplied KV is in original source order.',
+                                          'The supplied excerpts are in original source order.')
         answer = decode(stage, request, window['positions'], runner.config.seed+index,
                         runner.config.specialist_temperature, runner.config.specialist_top_p,
                         runner.config.specialist_repetition_penalty)

@@ -19,3 +19,9 @@ python -m experiment_3.incremental_replay \
   --modes narrative_status direct_narrative \
   --num-samples 3 --device cuda
 ```
+
+## KV 与文本传递对照
+
+在同一回放命令中使用 `--modes narrative_status narrative_status_text`。两组共享模型、窗口、选中证据位置和解码参数，各自生成局部报告及最终摘要。文本组重新编码同一位置的原文摘录，提示词随输入表示调整。每场交替安排组别顺序。
+
+`summary.txt` 记录逻辑 decoder token、包含 KV 组全文预填充的回放耗时，以及 CUDA 已分配峰值显存。模型加载和此前的证据筛选与检索均在计量范围之外。按[离线评分指南](../meeting_evaluation/README.zh-CN.md)准备配对时，用 `narrative_status_text` 作为文本对照。
